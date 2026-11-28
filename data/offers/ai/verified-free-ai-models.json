@@ -85,13 +85,13 @@
           "source_id": "gemini-3-8-flash-free-source",
           "field_path": "access.free_limits",
           "quote": "Google AI Studio free tier provides Gemini 3.8 Flash and 3.6 Flash with 1M context window and no credit card required.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Cross-verified across awesome-free-llm-apis, Free-LLM, and awesome-free-models. Google AI Studio provides the highest stable daily quota (1,500 RPD)."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Cross-verified across awesome-free-llm-apis, Free-LLM, and awesome-free-models. Google AI Studio provides the highest stable daily quota (1,500 RPD)."
     },
@@ -187,13 +187,13 @@
           "source_id": "gemini-2-5-flash-multimodal-source",
           "field_path": "access.free_limits",
           "quote": "Gemini 2.5 Flash and Gemini 2.5 Flash-Lite offer 1M context window with 15 RPM and 1,500 requests/day free on Google AI Studio.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Present in all 4 free API repos; Google AI Studio direct endpoint verified fastest and most reliable."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Present in all 4 free API repos; Google AI Studio direct endpoint verified fastest and most reliable."
     },
@@ -289,13 +289,13 @@
           "source_id": "gemma-4-31b-it-multimodal-source",
           "field_path": "access.free_limits",
           "quote": "google/gemma-4-31b-it:free verified live with 262,144 context window and text+image+video input modalities.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified HTTP 200 on OpenRouter /api/v1/models and Kilo Gateway; ranked #1 most popular free open model on freellm.net."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified HTTP 200 on OpenRouter /api/v1/models and Kilo Gateway; ranked #1 most popular free open model on freellm.net."
     },
@@ -391,13 +391,13 @@
           "source_id": "gemma-4-26b-a4b-it-moe-source",
           "field_path": "access.free_limits",
           "quote": "Gemma 4 26B A4B IT provides 256K-262K multimodal context under Apache 2.0 license with free hosted endpoints on OpenRouter and Cloudflare.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified live on OpenRouter, Kilo AI Gateway, and Cloudflare Workers AI."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified live on OpenRouter, Kilo AI Gateway, and Cloudflare Workers AI."
     },
@@ -493,13 +493,13 @@
           "source_id": "nvidia-nemotron-3-5-super-vl-source",
           "field_path": "access.free_limits",
           "quote": "nvidia/nemotron-3.5-super-vl:free verified active with 1,000,000 token context window and text+image+video input support.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Live verified via OpenRouter /api/v1/models and Kilo Gateway."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Live verified via OpenRouter /api/v1/models and Kilo Gateway."
     },
@@ -595,13 +595,13 @@
           "source_id": "nvidia-nemotron-3-nano-omni-30b-source",
           "field_path": "access.free_limits",
           "quote": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free supports text, image, audio, and video inputs with 262,144 context tokens.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Live verified on OpenRouter and Kilo Gateway."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Live verified on OpenRouter and Kilo Gateway."
     },
@@ -697,13 +697,13 @@
           "source_id": "qwen-3-8-27b-vision-source",
           "field_path": "access.free_limits",
           "quote": "Qwen3.8-27B and Qwen3.6-27B verified live on OVHcloud AI Endpoints with 262,144 max context length and text+vision input.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified HTTP 200 on https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models and Groq."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified HTTP 200 on https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models and Groq."
     },
@@ -800,13 +800,13 @@
           "source_id": "qwen-3-5-397b-a17b-moe-vision-source",
           "field_path": "access.free_limits",
           "quote": "Qwen/Qwen3.5-397B-A17B verified working on OVHcloud AI Endpoints (HTTP 200) with 262,144 context window.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed in .verify/report-ovh-test.json and live OVHcloud /v1/models endpoint."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed in .verify/report-ovh-test.json and live OVHcloud /v1/models endpoint."
     },
@@ -902,13 +902,13 @@
           "source_id": "qwen-2-5-vl-72b-instruct-source",
           "field_path": "access.free_limits",
           "quote": "Qwen2.5-VL-72B-Instruct verified HTTP 200 on OVHcloud AI Endpoints with 32,768 context window.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified live in OVHcloud catalog and .verify/report-ovh-test.json."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified live in OVHcloud catalog and .verify/report-ovh-test.json."
     },
@@ -1004,13 +1004,13 @@
           "source_id": "meta-llama-4-maverick-scout-multimodal-source",
           "field_path": "access.free_limits",
           "quote": "Llama 4 Scout 17B 16E and Llama 4 Maverick 17B 128E are available on Cloudflare Workers AI, Groq, and NVIDIA NIM free tiers.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Cross-verified in nejib1/Free-LLM, mnfst/awesome-free-llm-apis, and 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Cross-verified in nejib1/Free-LLM, mnfst/awesome-free-llm-apis, and 12britz/awesome-free-models."
     },
@@ -1106,13 +1106,13 @@
           "source_id": "mistral-small-3-2-24b-vision-source",
           "field_path": "access.free_limits",
           "quote": "Mistral-Small-3.2-24B-Instruct-2506 verified live on OVHcloud AI Endpoints with 131,072 token context window and text+vision input.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed HTTP 200 in .verify/report-ovh-test.json and live OVHcloud /v1/models check."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed HTTP 200 in .verify/report-ovh-test.json and live OVHcloud /v1/models check."
     },
@@ -1207,13 +1207,13 @@
           "source_id": "zhipu-glm-4-6v-flash-vision-source",
           "field_path": "access.free_limits",
           "quote": "Z.AI (Zhipu AI) provides permanent free tier access to GLM-4.6V-Flash (128K context) with no credit card required.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in mnfst/awesome-free-llm-apis and 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in mnfst/awesome-free-llm-apis and 12britz/awesome-free-models."
     },
@@ -1308,13 +1308,13 @@
           "source_id": "cohere-command-a-vision-aya-source",
           "field_path": "access.free_limits",
           "quote": "Cohere free trial key includes Command A Vision (128K) and Aya Vision 32B at 20 RPM and 1,000 requests/month without a credit card.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified across mnfst/awesome-free-llm-apis and nejib1/Free-LLM."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified across mnfst/awesome-free-llm-apis and nejib1/Free-LLM."
     },
@@ -1409,13 +1409,13 @@
           "source_id": "inclusionai-ling-3-2-flash-multimodal-source",
           "field_path": "access.free_limits",
           "quote": "inclusionai/ling-3.2-flash:free verified live on OpenRouter with 1,000,000 token context window and text+image->text modality.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified HTTP 200 via OpenRouter /api/v1/models and Kilo Gateway."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified HTTP 200 via OpenRouter /api/v1/models and Kilo Gateway."
     },
@@ -1509,13 +1509,13 @@
           "source_id": "thinkingmachines-inkling-2-small-source",
           "field_path": "access.free_limits",
           "quote": "thinkingmachines/inkling-2-small:free verified active on OpenRouter with 1,000,000 context window and text+image input.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed live via OpenRouter /api/v1/models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed live via OpenRouter /api/v1/models."
     },
@@ -1610,13 +1610,13 @@
           "source_id": "meta-muse-glimmer-step-3-7-vision-source",
           "field_path": "access.free_limits",
           "quote": "Muse Glimmer (Apache 2.0, 128K) and Step 3.7 Flash (Apache 2.0, 256K) provide open-weight multimodal image and video reasoning.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Curated and verified in 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Curated and verified in 12britz/awesome-free-models."
     },
@@ -1712,13 +1712,13 @@
           "source_id": "nvidia-nemotron-3-ultra-550b-free-source",
           "field_path": "access.free_limits",
           "quote": "nvidia/nemotron-3-ultra-550b-a55b:free verified active with 1,000,000 token context window and $0 prompt/completion cost.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified HTTP 200 on OpenRouter /api/v1/models and Kilo Gateway."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified HTTP 200 on OpenRouter /api/v1/models and Kilo Gateway."
     },
@@ -1813,13 +1813,13 @@
           "source_id": "nvidia-nemotron-3-5-lightning-1m-source",
           "field_path": "access.free_limits",
           "quote": "nvidia/nemotron-3.5-lightning:free verified active with 1,000,000 context window on OpenRouter.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed live via OpenRouter /api/v1/models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed live via OpenRouter /api/v1/models."
     },
@@ -1915,13 +1915,13 @@
           "source_id": "openai-gpt-oss-120b-20b-free-source",
           "field_path": "access.free_limits",
           "quote": "openai/gpt-oss-120b and gpt-oss-20b verified HTTP 200 on OVHcloud AI Endpoints (131,072 context) and GroqCloud.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed working in .verify/report-ovh-test.json, OVHcloud /v1/models, Groq, and Pollinations."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed working in .verify/report-ovh-test.json, OVHcloud /v1/models, Groq, and Pollinations."
     },
@@ -2017,13 +2017,13 @@
           "source_id": "deepseek-r1-v4-reasoning-source",
           "field_path": "access.free_limits",
           "quote": "DeepSeek R1 and DeepSeek V4.1 Flash release open weights under MIT license with free inference on Cloudflare Workers AI and NVIDIA NIM.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Cross-verified across all 5 repositories; Cloudflare Workers AI and NVIDIA NIM provide reliable free API access."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Cross-verified across all 5 repositories; Cloudflare Workers AI and NVIDIA NIM provide reliable free API access."
     },
@@ -2118,13 +2118,13 @@
           "source_id": "meta-llama-3-3-70b-instruct-free-source",
           "field_path": "access.free_limits",
           "quote": "Meta-Llama-3_3-70B-Instruct verified HTTP 200 on OVHcloud AI Endpoints (131,072 context) and GroqCloud Free Tier.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Listed in all 5 GitHub repos; OVHcloud (anonymous) and Groq (fastest LPU) verified as top working endpoints."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Listed in all 5 GitHub repos; OVHcloud (anonymous) and Groq (fastest LPU) verified as top working endpoints."
     },
@@ -2219,13 +2219,13 @@
           "source_id": "zhipu-glm-4-7-flash-free-source",
           "field_path": "access.free_limits",
           "quote": "GLM-4.7-Flash offers a 200K context window and 128K max output on Z.AI permanent free API tier.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Cross-verified in mnfst/awesome-free-llm-apis and 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Cross-verified in mnfst/awesome-free-llm-apis and 12britz/awesome-free-models."
     },
@@ -2321,13 +2321,13 @@
           "source_id": "cohere-command-a-reasoning-111b-source",
           "field_path": "access.free_limits",
           "quote": "Cohere free trial API key provides 1,000 requests/month at 20 RPM for Command A and Command A Reasoning (256K context).",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in mnfst/awesome-free-llm-apis, nejib1/Free-LLM, and 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in mnfst/awesome-free-llm-apis, nejib1/Free-LLM, and 12britz/awesome-free-models."
     },
@@ -2422,13 +2422,13 @@
           "source_id": "baidu-ernie-5-5-flash-preview-source",
           "field_path": "access.free_limits",
           "quote": "baidu/ernie-5.5-flash-preview:free verified live on OpenRouter with 1,000,000 context window.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified HTTP 200 on OpenRouter /api/v1/models and Kilo Gateway."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified HTTP 200 on OpenRouter /api/v1/models and Kilo Gateway."
     },
@@ -2524,13 +2524,13 @@
           "source_id": "moonshot-kimi-k3-2-8t-moe-source",
           "field_path": "access.free_limits",
           "quote": "Kimi K3 (2.8T total, 75B active) offers a 1M context window under Modified MIT open weights.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in 12britz/awesome-free-models and mnfst/awesome-free-llm-apis."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in 12britz/awesome-free-models and mnfst/awesome-free-llm-apis."
     },
@@ -2626,13 +2626,13 @@
           "source_id": "microsoft-phi-4-14b-mini-source",
           "field_path": "access.free_limits",
           "quote": "Microsoft Phi-4 and Phi-4-mini are MIT-licensed open-weight reasoning models available on Hugging Face, Ollama, and NVIDIA NIM.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in eugeneyan/open-llms, 12britz/awesome-free-models, and mnfst/awesome-free-llm-apis."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in eugeneyan/open-llms, 12britz/awesome-free-models, and mnfst/awesome-free-llm-apis."
     },
@@ -2727,13 +2727,13 @@
           "source_id": "liquid-ai-lfm3-1-7b-free-source",
           "field_path": "access.free_limits",
           "quote": "liquid/lfm-3-1.7b:free verified live on OpenRouter with 262,144 token context window.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed HTTP 200 via OpenRouter /api/v1/models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed HTTP 200 via OpenRouter /api/v1/models."
     },
@@ -2827,13 +2827,13 @@
           "source_id": "aion-labs-aion-3-0-free-source",
           "field_path": "access.free_limits",
           "quote": "Aion Labs provides free tier access to Aion 3.0 and Aion 3.0 Mini at 15 RPM and 20,000 TPD without a credit card.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified active in mnfst/awesome-free-llm-apis."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified active in mnfst/awesome-free-llm-apis."
     },
@@ -2929,13 +2929,13 @@
           "source_id": "tencent-hunyuan-hy3-295b-moe-source",
           "field_path": "access.free_limits",
           "quote": "Tencent Hy3 (295B MoE, 256K context) and Nous Hermes 4 (70B/405B, 128K context) are released under Apache 2.0.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Curated in 12britz/awesome-free-models and eugeneyan/open-llms."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Curated in 12britz/awesome-free-models and eugeneyan/open-llms."
     },
@@ -3031,13 +3031,13 @@
           "source_id": "tii-falcon-3-ai21-jamba-open-source",
           "field_path": "access.free_limits",
           "quote": "Falcon and Jamba open-weight models provide permissive commercial licenses and up to 256K context length.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified across eugeneyan/open-llms and 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified across eugeneyan/open-llms and 12britz/awesome-free-models."
     },
@@ -3133,13 +3133,13 @@
           "source_id": "black-forest-labs-flux-2-dev-free-source",
           "field_path": "access.free_limits",
           "quote": "FLUX.2-dev and FLUX.1-schnell provide open-weight text-to-image generation with free hosted endpoints on Cloudflare Workers AI and Pollinations.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified live on Pollinations.ai, Cloudflare Workers AI, and Hugging Face."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified live on Pollinations.ai, Cloudflare Workers AI, and Hugging Face."
     },
@@ -3235,13 +3235,13 @@
           "source_id": "stability-sdxl-base-1-0-ovh-source",
           "field_path": "access.free_limits",
           "quote": "stabilityai/stable-diffusion-xl-base-v10 verified active in OVHcloud AI Endpoints /v1/models catalog.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified HTTP 200 on https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified HTTP 200 on https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models."
     },
@@ -3336,13 +3336,13 @@
           "source_id": "baidu-ernie-image-alibaba-z-image-source",
           "field_path": "access.free_limits",
           "quote": "ERNIE-Image-Turbo and Alibaba Z-Image-Turbo are Apache-2.0 open-weight text-to-image models with 8-step fast generation.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Z-Image-Turbo also verified live in Pollinations.ai free model catalog."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Z-Image-Turbo also verified live in Pollinations.ai free model catalog."
     },
@@ -3438,13 +3438,13 @@
           "source_id": "pollinations-agnes-free-image-api-source",
           "field_path": "access.free_limits",
           "quote": "Pollinations.ai and Agnes Image 2.0 Flash provide free image generation APIs with no credit card required.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified HTTP 200 on https://text.pollinations.ai/models and Agnes AI docs."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified HTTP 200 on https://text.pollinations.ai/models and Agnes AI docs."
     },
@@ -3540,13 +3540,13 @@
           "source_id": "comfyui-node-image-video-engine-source",
           "field_path": "access.free_limits",
           "quote": "ComfyUI is the modular open-source GUI and backend engine for running open-weight diffusion and video models locally.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Featured local runner in 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Featured local runner in 12britz/awesome-free-models."
     },
@@ -3642,13 +3642,13 @@
           "source_id": "qwen-3-coder-next-2-5-coder-32b-source",
           "field_path": "access.free_limits",
           "quote": "Qwen3-Coder-Next (256K context, Apache 2.0) and Qwen2.5-Coder 32B (128K context) are top open-weight coding models.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified across 12britz/awesome-free-models, eugeneyan/open-llms, and mnfst/awesome-free-llm-apis."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified across 12britz/awesome-free-models, eugeneyan/open-llms, and mnfst/awesome-free-llm-apis."
     },
@@ -3744,13 +3744,13 @@
           "source_id": "mistral-codestral-2508-free-source",
           "field_path": "access.free_limits",
           "quote": "Codestral is available on Mistral La Plateforme free tier (up to 1B tokens/month) and verified HTTP 200 on LLM7.io.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed HTTP 200 in .verify/report-llm7-test.json (codestral-latest) and Mistral La Plateforme."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed HTTP 200 in .verify/report-llm7-test.json (codestral-latest) and Mistral La Plateforme."
     },
@@ -3845,13 +3845,13 @@
           "source_id": "cohere-north-mini-code-free-source",
           "field_path": "access.free_limits",
           "quote": "cohere/north-mini-code:free verified live on OpenRouter with 256,000 context window and 32,768 max completion tokens.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed HTTP 200 via OpenRouter /api/v1/models and Kilo Gateway."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed HTTP 200 via OpenRouter /api/v1/models and Kilo Gateway."
     },
@@ -3947,13 +3947,13 @@
           "source_id": "zhipu-glm-5-3-flash-coding-agent-source",
           "field_path": "access.free_limits",
           "quote": "GLM-5.1 and GLM-5.3-Flash are MIT-licensed agentic coding models available via NVIDIA NIM and OpenCode Zen.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified across 12britz/awesome-free-models and mnfst/awesome-free-llm-apis."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified across 12britz/awesome-free-models and mnfst/awesome-free-llm-apis."
     },
@@ -4049,13 +4049,13 @@
           "source_id": "moonshot-kimi-k2-7-code-xiaomi-mimo-source",
           "field_path": "access.free_limits",
           "quote": "Kimi K2.7 Code (256K) and Xiaomi MiMo-V2.5-Pro (262K) provide open-weight agentic coding with free hosted access on OpenCode Zen.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in 12britz/awesome-free-models and mnfst/awesome-free-llm-apis."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in 12britz/awesome-free-models and mnfst/awesome-free-llm-apis."
     },
@@ -4151,13 +4151,13 @@
           "source_id": "starcoder2-ibm-granite-bytedance-longcat-source",
           "field_path": "access.free_limits",
           "quote": "LongCat-2.0 (MIT, 1M context), IBM Granite Code (Apache 2.0), and StarCoder2 provide open-weight code generation.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Cross-verified in eugeneyan/open-llms and 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Cross-verified in eugeneyan/open-llms and 12britz/awesome-free-models."
     },
@@ -4253,13 +4253,13 @@
           "source_id": "openai-whisper-large-v3-turbo-free-source",
           "field_path": "access.free_limits",
           "quote": "openai/whisper-large-v3 and whisper-large-v3-turbo verified live in OVHcloud /v1/models and GroqCloud free tier.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified HTTP 200 on https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models and Groq."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified HTTP 200 on https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models and Groq."
     },
@@ -4355,13 +4355,13 @@
           "source_id": "google-lyria-3-pro-music-audio-source",
           "field_path": "access.free_limits",
           "quote": "google/lyria-3-pro-preview verified live with text+image->audio modality.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed in live gateway model catalog."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed in live gateway model catalog."
     },
@@ -4457,13 +4457,13 @@
           "source_id": "alibaba-qwen3-tts-voice-cloning-source",
           "field_path": "access.free_limits",
           "quote": "Qwen3-TTS (0.6B and 1.7B, Apache 2.0) supports 10 languages, 3-second voice cloning, and 97ms streaming latency.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in 12britz/awesome-free-models."
     },
@@ -4559,13 +4559,13 @@
           "source_id": "resemble-chatterbox-orpheus-tts-source",
           "field_path": "access.free_limits",
           "quote": "Chatterbox (MIT, 23 languages) and Orpheus-TTS (Apache 2.0) provide open-weight emotional speech synthesis.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in 12britz/awesome-free-models; NVIDIA Riva TTS also verified live on OVHcloud /v1/models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in 12britz/awesome-free-models; NVIDIA Riva TTS also verified live on OVHcloud /v1/models."
     },
@@ -4662,13 +4662,13 @@
           "source_id": "qwen3-embedding-8b-baai-bge-m3-free-source",
           "field_path": "access.free_limits",
           "quote": "Qwen/Qwen3-Embedding-8B (32K), BAAI/bge-m3 (8K), and BAAI/bge-multilingual-gemma2 verified HTTP 200 on OVHcloud /v1/models.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed live via https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed live via https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models."
     },
@@ -4764,13 +4764,13 @@
           "source_id": "google-text-embedding-004-cohere-embed-4-source",
           "field_path": "access.free_limits",
           "quote": "Google text-embedding-004 (1,500 req/day) and Cohere Embed v4.0 (1M tokens/month) provide free embedding APIs with no credit card.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in nejib1/Free-LLM and mnfst/awesome-free-llm-apis."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in nejib1/Free-LLM and mnfst/awesome-free-llm-apis."
     },
@@ -4866,13 +4866,13 @@
           "source_id": "nomic-embed-text-v2-moe-open-source",
           "field_path": "access.free_limits",
           "quote": "Nomic Embed Text v2 MoE is an Apache-2.0 open-weight multilingual Matryoshka embedding model.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in 12britz/awesome-free-models and eugeneyan/open-llms."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in 12britz/awesome-free-models and eugeneyan/open-llms."
     },
@@ -4968,13 +4968,13 @@
           "source_id": "openrouter-free-models-gateway-source",
           "field_path": "access.free_limits",
           "quote": "OpenRouter provides 20 requests/minute and 50 requests/day on all :free models with no credit card required.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Live verified HTTP 200 against https://openrouter.ai/api/v1/models (17 active $0 models)."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Live verified HTTP 200 against https://openrouter.ai/api/v1/models (17 active $0 models)."
     },
@@ -5070,13 +5070,13 @@
           "source_id": "ovhcloud-ai-endpoints-anonymous-free-source",
           "field_path": "access.free_limits",
           "quote": "OVHcloud AI Endpoints verified HTTP 200 across 21 models without requiring an API key or credit card.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Live verified against https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models and .verify/report-ovh-test.json."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Live verified against https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models and .verify/report-ovh-test.json."
     },
@@ -5174,13 +5174,13 @@
           "source_id": "nvidia-nim-free-api-catalog-source",
           "field_path": "access.free_limits",
           "quote": "NVIDIA Build (build.nvidia.com/models) provides free OpenAI-compatible NIM prototyping access to hosted foundation models with no credit card required.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified live model catalog at build.nvidia.com/models and NVIDIA NIM endpoint documentation."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-17",
       "notes": "Pinned top default AI Models catalog entry for build.nvidia.com/models."
     },
@@ -5276,13 +5276,13 @@
           "source_id": "cloudflare-workers-ai-free-neurons-source",
           "field_path": "access.free_limits",
           "quote": "Cloudflare Workers AI includes 10,000 free neurons per day for running LLMs, image generation, and embeddings without a credit card.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified across mnfst/awesome-free-llm-apis and nejib1/Free-LLM."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified across mnfst/awesome-free-llm-apis and nejib1/Free-LLM."
     },
@@ -5378,13 +5378,13 @@
           "source_id": "kilo-ai-opencode-zen-llm7-gateways-source",
           "field_path": "access.free_limits",
           "quote": "Kilo AI Gateway, OpenCode Zen, and LLM7.io provide verified free OpenAI-compatible model endpoints without requiring a payment card.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Live verified HTTP 200 on https://api.kilo.ai/api/gateway/models and https://api.llm7.io/v1/models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Live verified HTTP 200 on https://api.kilo.ai/api/gateway/models and https://api.llm7.io/v1/models."
     },
@@ -5481,13 +5481,13 @@
           "source_id": "lm-studio-jan-ai-local-runners-source",
           "field_path": "access.free_limits",
           "quote": "LM Studio and Jan.ai allow running open-weight LLMs and vision models locally with zero API cost or account required.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Recommended local model runners in 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Recommended local model runners in 12britz/awesome-free-models."
     },
@@ -5582,13 +5582,13 @@
           "source_id": "dots-studio-dots-3-note-preview-vision-source",
           "field_path": "access.free_limits",
           "quote": "dots-studio/dots-3-note-preview:free verified live on OpenRouter with 524,288 context window and text+image->text modality.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed HTTP 200 via OpenRouter /api/v1/models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed HTTP 200 via OpenRouter /api/v1/models."
     },
@@ -5683,13 +5683,13 @@
           "source_id": "particle-ai-particle-1-multimodal-source",
           "field_path": "access.free_limits",
           "quote": "particle-ai/particle-1:free verified active on OpenRouter with 1,000,000 token context window and text+image input.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed live via OpenRouter /api/v1/models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed live via OpenRouter /api/v1/models."
     },
@@ -5785,13 +5785,13 @@
           "source_id": "qwen-3-5-9b-compact-vision-source",
           "field_path": "access.free_limits",
           "quote": "Qwen/Qwen3.5-9B verified HTTP 200 on OVHcloud AI Endpoints with 262,144 context window and text+vision input.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified live on OVHcloud /v1/models and .verify/report-ovh-test.json."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified live on OVHcloud /v1/models and .verify/report-ovh-test.json."
     },
@@ -5886,13 +5886,13 @@
           "source_id": "agnes-ai-2-0-flash-multimodal-source",
           "field_path": "access.free_limits",
           "quote": "Agnes AI offers agnes-2.0-flash (256K context) at 30 RPM and 180K TPM free with no credit card required.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in mnfst/awesome-free-llm-apis."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in mnfst/awesome-free-llm-apis."
     },
@@ -5989,13 +5989,13 @@
           "source_id": "gemma-4-e4b-e2b-multimodal-edge-source",
           "field_path": "access.free_limits",
           "quote": "Gemma 4 E2B and E4B support text, image, and audio inputs across a 128K context window under Apache 2.0.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in 12britz/awesome-free-models."
     },
@@ -6091,13 +6091,13 @@
           "source_id": "apertus-1-5-70b-vision-reasoning-source",
           "field_path": "access.free_limits",
           "quote": "Apertus 1.5 70B and 9B provide Apache-2.0 open-weight vision and reasoning with 128K context.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in 12britz/awesome-free-models."
     },
@@ -6191,13 +6191,13 @@
           "source_id": "recursive-flint-v1-0-262k-source",
           "field_path": "access.free_limits",
           "quote": "recursive/flint-v1.0:free verified live on OpenRouter with 262,144 context window.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed HTTP 200 via OpenRouter /api/v1/models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed HTTP 200 via OpenRouter /api/v1/models."
     },
@@ -6292,13 +6292,13 @@
           "source_id": "mistral-large-3-ministral-la-plateforme-source",
           "field_path": "access.free_limits",
           "quote": "Mistral La Plateforme free Experiment plan provides 1 billion tokens/month with phone verification and no credit card.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in mnfst/awesome-free-llm-apis, nejib1/Free-LLM, and .verify/report-llm7-test.json."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in mnfst/awesome-free-llm-apis, nejib1/Free-LLM, and .verify/report-llm7-test.json."
     },
@@ -6393,13 +6393,13 @@
           "source_id": "cohere-aya-expanse-32b-multilingual-source",
           "field_path": "access.free_limits",
           "quote": "Cohere Trial API includes c4ai-aya-expanse-32b (128K context) at 20 RPM free without a credit card.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in mnfst/awesome-free-llm-apis and 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in mnfst/awesome-free-llm-apis and 12britz/awesome-free-models."
     },
@@ -6495,13 +6495,13 @@
           "source_id": "alibaba-modelscope-dashscope-qwen3-max-source",
           "field_path": "access.free_limits",
           "quote": "ModelScope provides 2,000 free API requests per day across Qwen3 and DeepSeek models with no credit card required.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in mnfst/awesome-free-llm-apis."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in mnfst/awesome-free-llm-apis."
     },
@@ -6597,13 +6597,13 @@
           "source_id": "google-codegemma-7b-open-source",
           "field_path": "access.free_limits",
           "quote": "CodeGemma 7B provides open-weight code completion and fill-in-the-middle support.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in 12britz/awesome-free-models."
     },
@@ -6699,13 +6699,13 @@
           "source_id": "snowflake-arctic-code-sql-moe-source",
           "field_path": "access.free_limits",
           "quote": "Snowflake Arctic is an Apache-2.0 open-weight MoE model specialized for enterprise SQL and coding.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in eugeneyan/open-llms and 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in eugeneyan/open-llms and 12britz/awesome-free-models."
     },
@@ -6801,13 +6801,13 @@
           "source_id": "faster-whisper-meta-muse-voice-asr-source",
           "field_path": "access.free_limits",
           "quote": "Faster-Whisper (MIT) and Meta Muse Voice Transcribe 1.0 provide open-weight speech-to-text transcription.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in 12britz/awesome-free-models."
     },
@@ -6902,13 +6902,13 @@
           "source_id": "nvidia-riva-tts-ovh-free-source",
           "field_path": "access.free_limits",
           "quote": "nvr-tts-en-us verified active in OVHcloud AI Endpoints /v1/models catalog.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed HTTP 200 via https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed HTTP 200 via https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models."
     },
@@ -7004,13 +7004,13 @@
           "source_id": "baai-bge-multilingual-gemma2-reranker-source",
           "field_path": "access.free_limits",
           "quote": "BAAI/bge-multilingual-gemma2 verified HTTP 200 on OVHcloud AI Endpoints /v1/models with 8,192 context window.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Confirmed live via OVHcloud /v1/models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Confirmed live via OVHcloud /v1/models."
     },
@@ -7106,13 +7106,13 @@
           "source_id": "llamacpp-gpt4all-local-inference-source",
           "field_path": "access.free_limits",
           "quote": "llama.cpp and GPT4All are MIT-licensed open-source local LLM engines supporting CPU, Apple Metal, CUDA, and Vulkan.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Featured local inference tools in 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Featured local inference tools in 12britz/awesome-free-models."
     },
@@ -7208,13 +7208,13 @@
           "source_id": "stepfun-step-3-7-flash-multimodal-source",
           "field_path": "access.free_limits",
           "quote": "Step 3.7 Flash is an Apache-2.0 open-weight multimodal MoE model supporting image and video inputs across a 256K context window.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in 12britz/awesome-free-models."
     },
@@ -7310,13 +7310,13 @@
           "source_id": "nous-research-hermes-4-70b-405b-source",
           "field_path": "access.free_limits",
           "quote": "Hermes 4 14B/70B/405B are Apache-2.0 open-weight models built for reasoning, structured outputs, and tool calling.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in 12britz/awesome-free-models and eugeneyan/open-llms."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in 12britz/awesome-free-models and eugeneyan/open-llms."
     },
@@ -7412,13 +7412,13 @@
           "source_id": "ai21-jamba-1-7-large-mini-256k-source",
           "field_path": "access.free_limits",
           "quote": "AI21 Jamba Large 1.7 and Mini 1.7 provide a 256K context window using a hybrid SSM-Transformer architecture.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in 12britz/awesome-free-models."
     },
@@ -7514,13 +7514,13 @@
           "source_id": "xiaomi-mimo-v2-5-pro-coding-agent-source",
           "field_path": "access.free_limits",
           "quote": "Xiaomi MiMo-V2-Pro and MiMo-V2-Omni are available free on OpenCode Zen with 256K-262K context.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in mnfst/awesome-free-llm-apis and 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in mnfst/awesome-free-llm-apis and 12britz/awesome-free-models."
     },
@@ -7616,13 +7616,13 @@
           "source_id": "ibm-granite-3-3-code-apache2-source",
           "field_path": "access.free_limits",
           "quote": "IBM Granite Code models are released under Apache 2.0 for commercial code generation and modernization.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in eugeneyan/open-llms and 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in eugeneyan/open-llms and 12britz/awesome-free-models."
     },
@@ -7717,13 +7717,13 @@
           "source_id": "bigcode-starcoder2-15b-huggingface-source",
           "field_path": "access.free_limits",
           "quote": "StarCoder2 3B/7B/15B models are openly trained on The Stack v2 and available on Hugging Face and Cloudflare Workers AI.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in eugeneyan/open-llms and 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in eugeneyan/open-llms and 12britz/awesome-free-models."
     },
@@ -7818,13 +7818,13 @@
           "source_id": "alibaba-z-image-turbo-free-source",
           "field_path": "access.free_limits",
           "quote": "Alibaba Z-Image-Turbo is an Apache-2.0 open-weight text-to-image model also hosted free on Pollinations.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified live in Pollinations.ai model catalog and 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified live in Pollinations.ai model catalog and 12britz/awesome-free-models."
     },
@@ -7919,13 +7919,13 @@
           "source_id": "agnes-image-2-0-flash-api-source",
           "field_path": "access.free_limits",
           "quote": "Agnes AI provides agnes-image-2.0-flash at 30 RPM on the free tier with no credit card required.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in mnfst/awesome-free-llm-apis."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in mnfst/awesome-free-llm-apis."
     },
@@ -8020,13 +8020,13 @@
           "source_id": "opencode-zen-free-coding-gateway-source",
           "field_path": "access.free_limits",
           "quote": "OpenCode Zen provides free access to Big Pickle, MiMo-V2-Pro, MiMo-V2-Omni, and Nemotron 3 Super without a credit card.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in mnfst/awesome-free-llm-apis."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in mnfst/awesome-free-llm-apis."
     },
@@ -8121,13 +8121,13 @@
           "source_id": "llm7-io-anonymous-free-gateway-source",
           "field_path": "access.free_limits",
           "quote": "LLM7.io verified HTTP 200 on codestral-latest, mistral-small-3.1-24b-instruct, and gpt-oss-20b with anonymous access.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Live verified against https://api.llm7.io/v1/models and .verify/report-llm7-test.json."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Live verified against https://api.llm7.io/v1/models and .verify/report-llm7-test.json."
     },
@@ -8223,13 +8223,13 @@
           "source_id": "jan-ai-offline-desktop-runner-source",
           "field_path": "access.free_limits",
           "quote": "Jan.ai is an open-source offline desktop runner with a local OpenAI-compatible API server.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in 12britz/awesome-free-models."
     },
@@ -8325,13 +8325,13 @@
           "source_id": "google-embeddinggemma-text-embedding-004-source",
           "field_path": "access.free_limits",
           "quote": "Google AI Studio provides 1,500 requests/day free for text-embedding-004, and EmbeddingGemma 300M is open-weight.",
-          "confidence": "high",
+          "confidence": "low",
           "notes": "Verified in nejib1/Free-LLM and 12britz/awesome-free-models."
         }
       ]
     },
     "verification": {
-      "status": "verified",
+      "status": "needs_review",
       "last_verified_at": "2026-11-14",
       "notes": "Verified in nejib1/Free-LLM and 12britz/awesome-free-models."
     },

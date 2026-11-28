@@ -159,6 +159,23 @@ describe('On-Page SEO, SSR Crawlability & AI Visibility', () => {
     );
   });
 
+  it('names a responsible editor with a public profile on /about', () => {
+    const snapshot = buildRouteSsrSnapshot({
+      pathname: '/about',
+      categories: CATEGORIES,
+      offers: ALL_OFFERS,
+      offerBySlug,
+      categoryBySlug,
+    });
+    assert.match(snapshot, /Responsible editor:/i);
+    assert.ok(
+      snapshot.includes('https://github.com/aniketkolse'),
+      'About page should link the responsible editor’s public profile'
+    );
+    const meta = resolveRouteMeta('/about', false, 'https://freestack.ai.studio', offerBySlug, categoryBySlug);
+    assert.ok(JSON.stringify(meta.jsonLd).includes('"@type":"Person"'), 'About JSON-LD should name the editor');
+  });
+
   it('renders cited official sources and verification claims in the offer SSR snapshot', () => {
     const offer = ALL_OFFERS.find(
       (o) => (o.evidence?.sources?.length ?? 0) > 0 && (o.evidence?.claims?.length ?? 0) > 0
@@ -340,6 +357,41 @@ describe('On-Page SEO, SSR Crawlability & AI Visibility', () => {
         'SSR snapshot must be wrapped in .fs-ssr-only to prevent unstyled visual flash'
       );
     }
+  });
+
+  it('never emits an image without descriptive alt text in SSR HTML', () => {
+    const snapshot = buildRouteSsrSnapshot({
+      pathname: '/',
+      categories: CATEGORIES,
+      offers: ALL_OFFERS,
+      offerBySlug,
+      categoryBySlug,
+    });
+    const images = snapshot.match(/<img\b[^>]*>/gi) ?? [];
+    assert.ok(images.length > 0, 'Expected at least one SSR image');
+    for (const img of images) {
+      assert.match(img, /\balt="[^"]+"/i, `SSR image missing alt: ${img}`);
+    }
+  });
+
+  it('gives deep offer pages a rotating ring of internal links, not just a sitemap entry', () => {
+    const offer = ALL_OFFERS[ALL_OFFERS.length - 1];
+    const snapshot = buildRouteSsrSnapshot({
+      pathname: `/offer/${offer.identity.slug}`,
+      categories: CATEGORIES,
+      offers: ALL_OFFERS,
+      offerBySlug,
+      categoryBySlug,
+    });
+    assert.ok(
+      snapshot.includes('More Verified Free Resources to Explore'),
+      'Offer pages need an explicit cross-catalog exploration section'
+    );
+    const internalLinks = snapshot.match(/href="\/offer\/[a-z0-9-]+"/g) ?? [];
+    assert.ok(
+      internalLinks.length >= 24,
+      `Expected at least 24 offer inlinks on a deep page, got ${internalLinks.length}`
+    );
   });
 
   it('injects OpenGraph, Twitter Card tags, JSON-LD, and SSR snapshot cleanly into HTML', () => {

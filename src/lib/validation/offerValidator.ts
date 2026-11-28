@@ -144,6 +144,33 @@ export const ALLOWLISTED_SHORTENER_DOC_URLS = new Set([
   'https://tinyurl.com/app/dev',
 ]);
 
+/**
+ * Third-party curated indexes that are useful for discovery but are NOT
+ * provider-official evidence. A `verified` record must cite at least one
+ * source outside this set (see CONTRIBUTING.md, rules 1 and 3).
+ */
+export const THIRD_PARTY_CURATED_EVIDENCE_SOURCES = new Set([
+  'github.com/public-apis/public-apis',
+  'github.com/punkpeye/awesome-mcp-servers',
+  'github.com/mnfst/awesome-free-llm-apis',
+  'github.com/12britz/awesome-free-models',
+  'github.com/open-free-llm-api/awesome-freellm-apis',
+  'github.com/eugeneyan/open-llms',
+  'github.com/nejib1/free-llm',
+]);
+
+/** True when an evidence URL points at a third-party curated list rather than the provider. */
+export function isThirdPartyCuratedEvidenceUrl(url: string | null | undefined): boolean {
+  if (!url || typeof url !== 'string') return false;
+  try {
+    const parsed = new URL(url);
+    const key = `${parsed.hostname.toLowerCase()}${parsed.pathname.replace(/\/+$/, '')}`.toLowerCase();
+    return THIRD_PARTY_CURATED_EVIDENCE_SOURCES.has(key);
+  } catch {
+    return false;
+  }
+}
+
 const TRACKING_QUERY_PARAM_REGEX =
   /^(?:utm_[a-z0-9_]+|ref|aff|affiliate|affiliate_id|partner|partner_id|click_id|fbclid|gclid|msclkid|mc_eid|yclid)$/i;
 
@@ -553,6 +580,14 @@ export function validateOffer(
       }
       if (!offer.verification.last_verified_at) {
         errors.push('Verified record must include verification.last_verified_at');
+      }
+      const hasProviderOfficialSource = (offer.evidence?.sources ?? []).some(
+        (src) => !isThirdPartyCuratedEvidenceUrl(src.url)
+      );
+      if (!hasProviderOfficialSource) {
+        errors.push(
+          'Verified record must cite at least one provider-official evidence source; third-party curated lists alone are not sufficient'
+        );
       }
     }
     if (

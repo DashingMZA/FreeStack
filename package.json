@@ -17,6 +17,7 @@
     "lint": "tsc --noEmit",
     "validate:data": "tsx scripts/validate-data.ts",
     "check:links": "tsx scripts/check-links.ts",
+    "check:internal-links": "tsx scripts/check-internal-links.ts",
     "export:reports": "tsx scripts/export-reports.ts",
     "perf:check": "tsx scripts/perf-check.ts",
     "test:e2e": "tsx scripts/e2e-verify.ts",

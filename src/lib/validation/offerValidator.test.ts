@@ -1,7 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadCategoriesFromDisk, loadOffersFromDisk } from '../data/nodeLoader';
-import { validateCatalog, validateOffer, isSafeHttpsUrl } from './offerValidator';
+import {
+  validateCatalog,
+  validateOffer,
+  isSafeHttpsUrl,
+  isThirdPartyCuratedEvidenceUrl,
+} from './offerValidator';
 import type { Offer } from '../../types/resource';
 
 const CATEGORIES = loadCategoriesFromDisk();
@@ -34,6 +39,55 @@ describe('offerValidator (Section 9 Contract)', () => {
     ungrounded.evidence.claims = [];
     const res = validateOffer(ungrounded, CATEGORIES);
     assert.equal(res.valid, false);
+  });
+
+  it('recognizes third-party curated evidence URLs but not provider-official URLs', () => {
+    assert.equal(isThirdPartyCuratedEvidenceUrl('https://github.com/public-apis/public-apis'), true);
+    assert.equal(
+      isThirdPartyCuratedEvidenceUrl('https://github.com/punkpeye/awesome-mcp-servers/'),
+      true
+    );
+    assert.equal(isThirdPartyCuratedEvidenceUrl('https://console.groq.com/docs/rate-limits'), false);
+  });
+
+  it('rejects verified records whose only evidence comes from curated lists', () => {
+    const scraped: Offer = structuredClone(OFFERS[0]);
+    scraped.verification.status = 'verified';
+    scraped.evidence.sources = [
+      {
+        id: 'curated',
+        url: 'https://github.com/punkpeye/awesome-mcp-servers',
+        source_type: 'official_repo',
+        checked_at: '2026-11-13',
+      },
+    ];
+    scraped.evidence.claims = [
+      {
+        source_id: 'curated',
+        field_path: 'access.free_limits',
+        quote: 'Copied from a third-party awesome list.',
+        confidence: 'high',
+      },
+    ];
+    const res = validateOffer(scraped, CATEGORIES);
+    assert.equal(res.valid, false);
+    assert.ok(
+      res.errors.some((e) => e.includes('provider-official evidence source')),
+      `Expected curated-only evidence to be rejected, got: ${res.errors.join('; ')}`
+    );
+
+    // A mixed record with one provider-official source is allowed through this rule.
+    scraped.evidence.sources.push({
+      id: 'provider',
+      url: 'https://console.groq.com/docs/rate-limits',
+      source_type: 'official_docs',
+      checked_at: '2026-11-08',
+    });
+    const mixed = validateOffer(scraped, CATEGORIES);
+    assert.equal(
+      mixed.errors.some((e) => e.includes('provider-official evidence source')),
+      false
+    );
   });
 
   it('rejects claim referencing nonexistent source_id', () => {

@@ -54,9 +54,16 @@ async function assertHostResolvesToPublicIp(hostname: string): Promise<void> {
   }
 }
 
-async function checkUrlWithManualRedirects(
-  initialUrl: string
-): Promise<{ url: string; ok: boolean; status: number; finalUrl?: string; error?: string }> {
+interface LinkCheckResult {
+  url: string;
+  ok: boolean;
+  status: number;
+  hops: number;
+  finalUrl?: string;
+  error?: string;
+}
+
+async function checkUrlWithManualRedirects(initialUrl: string): Promise<LinkCheckResult> {
   let currentUrl = initialUrl;
 
   for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop += 1) {
@@ -65,6 +72,7 @@ async function checkUrlWithManualRedirects(
         url: initialUrl,
         ok: false,
         status: 0,
+        hops: hop,
         error: `Blocked unsafe or non-HTTPS URL at hop ${hop}: ${currentUrl}`,
       };
     }
@@ -77,6 +85,7 @@ async function checkUrlWithManualRedirects(
         url: initialUrl,
         ok: false,
         status: 0,
+        hops: hop,
         error: err instanceof Error ? err.message : 'DNS validation failed',
       };
     }
@@ -103,6 +112,7 @@ async function checkUrlWithManualRedirects(
             url: initialUrl,
             ok: false,
             status: response.status,
+            hops: hop,
             error: `Redirect (${response.status}) missing Location header`,
           };
         }
@@ -115,6 +125,7 @@ async function checkUrlWithManualRedirects(
         url: initialUrl,
         ok,
         status: response.status,
+        hops: hop,
         finalUrl: currentUrl,
       };
     } catch (err) {
@@ -123,6 +134,7 @@ async function checkUrlWithManualRedirects(
         url: initialUrl,
         ok: false,
         status: 0,
+        hops: hop,
         error: err instanceof Error ? err.message : 'Unknown fetch error',
       };
     }
@@ -132,6 +144,7 @@ async function checkUrlWithManualRedirects(
     url: initialUrl,
     ok: false,
     status: 0,
+    hops: MAX_REDIRECT_HOPS + 1,
     error: `Exceeded maximum redirect hops (${MAX_REDIRECT_HOPS})`,
   };
 }
@@ -188,6 +201,7 @@ async function main() {
   }
 
   const failures = results.filter((r) => !r.ok);
+  const redirectChains = results.filter((r) => r.ok && r.hops > 1);
   if (outputPath) {
     fs.writeFileSync(
       outputPath,
@@ -197,6 +211,7 @@ async function main() {
           checked: results.length,
           totalCatalogUrls: allUrls.length,
           failures,
+          redirectChains,
         },
         null,
         2
@@ -211,6 +226,12 @@ async function main() {
     } else {
       console.warn(`  [WARN ${res.status}] ${res.url} (${res.error ?? 'Non-2xx status'})`);
     }
+  }
+
+  if (redirectChains.length > 0) {
+    console.warn(
+      `\n${redirectChains.length} reachable URL(s) required more than one redirect hop. Update the catalog entry to point at the final destination.`
+    );
   }
 
   if (failures.length > 0) {

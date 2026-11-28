@@ -138,7 +138,7 @@ function renderHomeSnapshot(ctx: SsrSnapshotContext): string {
 
 function renderCategorySnapshot(cat: Category, ctx: SsrSnapshotContext): string {
   const catOffers = ctx.offers.filter((o) => o.classification.category === cat.slug);
-  const topOffers = catOffers.slice(0, 12);
+  const topOffers = catOffers.slice(0, 24);
   const subcatList = cat.subcategories
     .slice(0, 12)
     .map((s) => escapeHtmlText(s.name))
@@ -157,6 +157,39 @@ function renderCategorySnapshot(cat: Category, ctx: SsrSnapshotContext): string 
     `<section><h2>Compare Limits Without Hidden Trials</h2><p>FreeStack distinguishes permanently free developer tiers and open-source tools from temporary trials and promotional credits. Use the filters on this page to narrow down no-card options, open-source alternatives, and student-eligible perks across the entire ${escapeHtmlText(cat.name)} catalog.</p></section>`,
     `</main>`,
   ].join('');
+}
+
+/**
+ * Deterministic hash so each offer page links to a rotating window of the full
+ * catalog. This gives deep catalog pages real internal inlinks instead of
+ * relying on the sitemap alone.
+ */
+function hashSlug(value: string): number {
+  let hash = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
+  }
+  return hash;
+}
+
+function renderCatalogRing(offer: Offer, ctx: SsrSnapshotContext): string {
+  const all = ctx.offers;
+  if (all.length <= 1) return '';
+
+  const start = hashSlug(offer.identity.slug) % all.length;
+  const seen = new Set<string>([offer.identity.slug]);
+  const picks: Offer[] = [];
+  for (let i = 0; i < all.length && picks.length < 24; i += 1) {
+    const candidate = all[(start + i) % all.length];
+    if (seen.has(candidate.identity.slug)) continue;
+    seen.add(candidate.identity.slug);
+    picks.push(candidate);
+  }
+  if (picks.length === 0) return '';
+
+  return `<section><h2>More Verified Free Resources to Explore</h2><p>Keep building your zero-cost stack with other verified free tools, APIs, models, and learning resources from the FreeStack catalog. Every listing documents its real free limits and payment card rules.</p>${renderOfferSummaryList(
+    picks
+  )}</section>`;
 }
 
 function renderOfferSnapshot(offer: Offer, ctx: SsrSnapshotContext): string {
@@ -208,6 +241,7 @@ function renderOfferSnapshot(offer: Offer, ctx: SsrSnapshotContext): string {
     related.length > 0
       ? `<section><h2>Related Free ${escapeHtmlText(cat?.name ?? 'Developer')} Alternatives</h2><p>Compare similar verified free tools, APIs, and tiers in the same category on FreeStack to find the best quota and card-free option for your stack.</p>${renderOfferSummaryList(related)}</section>`
       : '',
+    renderCatalogRing(offer, ctx),
     `</main>`,
   ].join('');
 }
@@ -217,7 +251,7 @@ function renderStaticRouteSnapshot(normalizedPath: string, ctx: SsrSnapshotConte
   const totalCount = offers.length.toLocaleString('en-US');
 
   if (normalizedPath === '/explore') {
-    const sample = offers.slice(0, 12);
+    const sample = offers.slice(0, 24);
     return `<main><h1>Explore Free Developer Resources</h1><p>Filter and compare ${totalCount} verified free AI models, MCP servers, public APIs, cloud hosting tiers, serverless databases, developer tools, security utilities, courses, and student packs. Narrow results by payment card rule, pricing model, verification status, or category without creating an account.</p><section><h2>Featured Catalog Listings</h2>${renderOfferSummaryList(sample)}</section></main>`;
   }
 
@@ -254,7 +288,13 @@ function renderStaticRouteSnapshot(normalizedPath: string, ctx: SsrSnapshotConte
       EDITORIAL_POLICY.maintainer
     )}. Last reviewed: ${EDITORIAL_POLICY.lastReviewed}. If a quota, card rule, or source is wrong or out of date, open a correction report at <a href="${escapeHtmlAttr(
       EDITORIAL_POLICY.contactUrl
-    )}" rel="noopener noreferrer">the FreeStack issue tracker</a>; public reports are reviewed in the open.</p></section><section><h2>Open-Source &amp; Account-Free Architecture</h2><p>FreeStack requires zero account registration, stores bookmarks privately in your browser, and ships with full local-first privacy controls. Explore our full catalog of free AI models, MCP servers, APIs, cloud hosting tiers, databases, learning courses, and student packs using the navigation links above.</p></section></main>`;
+    )}" rel="noopener noreferrer">the FreeStack issue tracker</a>; public reports are reviewed in the open.</p><p><strong>Responsible editor:</strong> ${escapeHtmlText(
+      EDITORIAL_POLICY.editor.name
+    )} — ${escapeHtmlText(EDITORIAL_POLICY.editor.role)} (<a href="${escapeHtmlAttr(
+      EDITORIAL_POLICY.editor.profileUrl
+    )}" rel="noopener noreferrer">public profile</a>). ${escapeHtmlText(
+      EDITORIAL_POLICY.editor.reviewCadence
+    )}</p></section><section><h2>Open-Source &amp; Account-Free Architecture</h2><p>FreeStack requires zero account registration, stores bookmarks privately in your browser, and ships with full local-first privacy controls. Explore our full catalog of free AI models, MCP servers, APIs, cloud hosting tiers, databases, learning courses, and student packs using the navigation links above.</p></section></main>`;
   }
 
   if (normalizedPath === '/privacy') {

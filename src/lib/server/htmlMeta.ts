@@ -19,12 +19,12 @@ const STATIC_ROUTES: Record<string, { title: string; description: string; noinde
   '/': {
     title: 'FreeStack — Free Developer Tools, AI Models, MCP & APIs',
     description:
-      'Discover 7,800+ verified free AI models, MCP servers, APIs, cloud tiers, courses, and student packs with clear limits and payment card rules.',
+      'Discover 7,800+ free AI models, MCP servers, APIs, cloud tiers, courses, and student packs with clear limits and payment card rules.',
   },
   '/explore': {
     title: 'Explore Free Developer Tools, AI & APIs — FreeStack',
     description:
-      'Filter and compare 7,800+ verified free AI models, MCP servers, APIs, cloud hosting, databases, and dev tools by card rules and pricing model.',
+      'Filter and compare 7,800+ free AI models, MCP servers, APIs, cloud hosting, databases, and dev tools by card rules and pricing model.',
   },
   '/search': {
     title: 'Search Free Developer Resources — FreeStack',
@@ -56,7 +56,7 @@ const STATIC_ROUTES: Record<string, { title: string; description: string; noinde
   '/about': {
     title: 'About FreeStack & Verification Policy — FreeStack',
     description:
-      'Learn how FreeStack verifies 7,800+ free developer tools, usage quotas, payment card rules, and official HTTPS documentation sources.',
+      'Learn how FreeStack reviews 7,800+ free developer tools, usage quotas, payment card rules, and official HTTPS documentation sources.',
   },
   '/privacy': {
     title: 'Privacy Policy (GDPR, CCPA & DPDP) — FreeStack',
@@ -197,6 +197,11 @@ export function resolveRouteMeta(
                 name: spec.title,
                 url: `${cleanSiteUrl}/about`,
                 dateModified: EDITORIAL_POLICY.lastReviewed,
+                author: {
+                  '@type': 'Person',
+                  name: EDITORIAL_POLICY.editor.name,
+                  url: EDITORIAL_POLICY.editor.profileUrl,
+                },
                 about: { '@type': 'Organization', name: 'FreeStack' },
               }
             : null,

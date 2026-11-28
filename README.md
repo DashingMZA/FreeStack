@@ -12,7 +12,7 @@
 
 **🌐 Official Website: [freestack.ai.studio](https://freestack.ai.studio)**
 
-> **One verified workbench for `7,881` genuinely free developer tools, AI inference APIs, MCP servers, cloud tiers, and student perks across `11` stacks — real quotas, explicit card rules, zero trial traps.**
+> **One workbench for `7,880` free developer tools, AI inference APIs, MCP servers, cloud tiers, and student perks across `11` stacks — real quotas, explicit card rules, zero trial traps.**
 
 [![Live Website](https://img.shields.io/badge/Visit_Website-freestack.ai.studio-FFE359?style=for-the-badge&labelColor=101014)](https://freestack.ai.studio)
 [![Catalog](https://img.shields.io/badge/Verified_Catalog-7%2C881_Offers-59ACFF?style=for-the-badge&labelColor=101014)](https://freestack.ai.studio/explore)
@@ -134,10 +134,10 @@ SITE_URL=https://your-domain.example.com NODE_ENV=production npm run start:prod
 | `npm run dev` | Starts Express + Vite middleware on port `3000` |
 | `npm run build` | Compiles client bundle (`dist/`) and server bundle (`dist-server/server.js`) |
 | `npm run start:prod` | Runs the compiled production server (`node dist-server/server.js`) |
-| `npm run verify` | Full release gate: `lint` + `test` (`75` tests) + `validate:data` (`7,881` offers) + `build` |
+| `npm run verify` | Full release gate: `lint` + `test` (`75` tests) + `validate:data` (`7,880` offers) + `build` |
 | `npm run lint` | Runs strict TypeScript compiler checks (`tsc --noEmit`) |
 | `npm test` | Executes the unit, catalog contract, and server security test suite |
-| `npm run validate:data` | Validates all `7,881` offers against schema, HTTPS, and XSS/URL safety rules |
+| `npm run validate:data` | Validates all `7,880` offers against schema, HTTPS, and XSS/URL safety rules |
 | `npm run check:links` | Audits outbound `https://` links with SSRF/private-IP protection (`--dry-run` supported) |
 | `npm run export:reports` | Exports queued community reports to a timestamped JSON backup |
 | `npm run audit:prod` | Runs `npm audit --omit=dev --audit-level=high` |
@@ -179,7 +179,7 @@ Before opening a Pull Request:
 
 ## 🔒 Security & Deployment
 
-- **Zero Third-Party Browser Requests**: Variable fonts (`@fontsource-variable/*`) and all `7,881` provider logos (`/logos/*`) are self-hosted on-origin under a strict Content Security Policy (`default-src 'self'`, `script-src 'self'`, `img-src 'self' data:`, `frame-ancestors 'none'`).
+- **Zero Third-Party Browser Requests**: Variable fonts (`@fontsource-variable/*`) and all `7,880` provider logos (`/logos/*`) are self-hosted on-origin under a strict Content Security Policy (`default-src 'self'`, `script-src 'self'`, `img-src 'self' data:`, `frame-ancestors 'none'`).
 - **Hardened Server & Outbound Redirects**: Enforces `helmet` security headers, `express-rate-limit`, Zod input schemas, SSRF-safe link checking, and domain-verified `/go/:slug` redirects.
 - **Deployment Guide**: See [**DEPLOY.md**](./DEPLOY.md) for production environment variables, reverse-proxy/TLS setup, and the 20-point launch security checklist.
 - **Vulnerability Disclosure**: Read our [**Security Policy**](./SECURITY.md) (also published at [`/.well-known/security.txt`](./public/.well-known/security.txt)) for responsible disclosure steps.

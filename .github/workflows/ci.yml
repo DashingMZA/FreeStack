@@ -38,6 +38,9 @@ jobs:
       - name: Validate catalog data & source registry
         run: npm run validate:data
 
+      - name: Verify every offer page has an internal inlink
+        run: npm run check:internal-links
+
       - name: Build production client & server
         run: npm run build
 
