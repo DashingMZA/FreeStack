@@ -1,0 +1,88 @@
+{
+  "schema_version": "1.0.0",
+  "identity": {
+    "id": "melega-space-public-read-api",
+    "name": "Melega Space Public Read API",
+    "slug": "melega-space-public-read-api",
+    "provider": "Melega Space",
+    "logo_url": null
+  },
+  "classification": {
+    "category": "apis-integrations",
+    "subcategory": "Public APIs",
+    "resource_type": "api",
+    "pricing_model": "completely_free",
+    "tags": [
+      "Public API",
+      "JSON",
+      "Blockchain",
+      "No Account"
+    ]
+  },
+  "description": "Public beta JSON catalogue of documented Melega Space read endpoints, access requirements, and cache guidance.",
+  "access": {
+    "free_limits": [
+      {
+        "name": "Public catalogue requests",
+        "value": "Reasonable non-commercial polling with attribution",
+        "period": "No fixed quota documented"
+      }
+    ],
+    "requirements": {
+      "account_required": "not_required",
+      "card_required": "not_required",
+      "payment_method_notes": "The public catalogue GET requires no account or API key."
+    },
+    "validity": {
+      "type": "ongoing",
+      "duration": null,
+      "auto_renewal": null
+    },
+    "restrictions": [
+      "Attribute Melega Space and follow the documented cache guidance for reasonable non-commercial polling."
+    ]
+  },
+  "eligibility": {
+    "student_access": "unknown",
+    "regions": [
+      "Global"
+    ],
+    "conditions": "Public beta catalogue for reasonable non-commercial use with attribution."
+  },
+  "links": {
+    "official": "https://melega.space",
+    "signup": null,
+    "documentation": "https://melega.space/developers",
+    "pricing": null
+  },
+  "evidence": {
+    "sources": [
+      {
+        "id": "melega-space-docs",
+        "url": "https://melega.space/developers",
+        "source_type": "official_docs",
+        "checked_at": "2026-12-03"
+      }
+    ],
+    "claims": [
+      {
+        "source_id": "melega-space-docs",
+        "field_path": "description",
+        "quote": "The public developer catalogue documents read endpoints and their access requirements.",
+        "confidence": "high",
+        "notes": null
+      }
+    ]
+  },
+  "verification": {
+    "status": "needs_review",
+    "last_verified_at": null,
+    "notes": null
+  },
+  "metadata": {
+    "created_at": "2026-12-03",
+    "updated_at": "2026-12-03",
+    "featured": false,
+    "contributor": "meleganza"
+  }
+}
