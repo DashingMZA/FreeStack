@@ -16,6 +16,24 @@ const ALL_OFFERS = loadOffersFromDisk();
 const SAMPLE_OFFERS = ALL_OFFERS.slice(0, 25);
 const SOURCE_REGISTRY = loadSourceRegistryFromDisk();
 
+type TestApp = ReturnType<typeof createApp>['app'];
+
+function listenOnce(app: TestApp): Promise<{ server: Server; url: string }> {
+  return new Promise((resolve) => {
+    const server = app.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      const url = addr && typeof addr === 'object' ? `http://127.0.0.1:${addr.port}` : '';
+      resolve({ server, url });
+    });
+  });
+}
+
+function closeOnce(server: Server): Promise<void> {
+  return new Promise((resolve) => {
+    server.close(() => resolve());
+  });
+}
+
 describe('FreeStack Server Security & API Hardening (Phase 2 & 6)', () => {
   let server: Server;
   let baseUrl: string;
@@ -363,7 +381,21 @@ describe('FreeStack Server Security & API Hardening (Phase 2 & 6)', () => {
     assert.equal(r5.status, 429);
   });
 
-  it('handles X-Forwarded-For and Forwarded headers behind Cloud Run proxy without ValidationError', async () => {
+  it('does NOT let a rotated X-Forwarded-For or Forwarded header reset the reports bucket when trust proxy is disabled', async () => {
+    const { app } = createApp({
+      isProduction: true,
+      siteUrl: 'https://freestack.example.com',
+      strictSiteUrl: true,
+      denyFraming: true,
+      reportsPath: path.join(tmpReportsDir, 'reports-no-trust.json'),
+      adminToken: validAdminToken,
+      offers: SAMPLE_OFFERS,
+      categories: CATEGORIES,
+      sourceRegistry: SOURCE_REGISTRY,
+      enableRateLimits: true,
+      trustProxy: false,
+    });
+
     const loggedErrors: string[] = [];
     const origError = console.error;
     const origWarn = console.warn;
@@ -374,44 +406,88 @@ describe('FreeStack Server Security & API Hardening (Phase 2 & 6)', () => {
       loggedErrors.push(args.map(String).join(' '));
     };
 
+    const { server, url } = await listenOnce(app);
     try {
-      const resXff = await fetch(`${baseUrl}/api/health`, {
-        headers: {
-          'X-Forwarded-For': '203.0.113.42',
-          Forwarded: 'for=203.0.113.42;proto=https',
-        },
-      });
-      assert.equal(resXff.status, 200);
+      const statuses: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        const res = await fetch(`${url}/api/reports`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Forwarded-For': `203.0.113.${i + 10}`,
+            Forwarded: `for=203.0.113.${i + 10};proto=https`,
+          },
+          body: JSON.stringify({
+            offerName: `Forged Header Probe ${i}`,
+            reportType: 'new_resource',
+            details: `Rotating X-Forwarded-For must not create a fresh rate-limit bucket (probe ${i}).`,
+          }),
+        });
+        statuses.push(res.status);
+      }
 
-      const resForwardedOnly = await fetch(`${baseUrl}/api/offers?limit=1`, {
-        headers: {
-          Forwarded: 'for="198.51.100.7:443";proto=https',
-        },
-      });
-      assert.equal(resForwardedOnly.status, 200);
+      assert.ok(
+        statuses.includes(429),
+        `Rotating X-Forwarded-For must not bypass the 5/hour limiter. Statuses: ${statuses.join(', ')}`
+      );
 
-      // Distinct client IP via X-Forwarded-For should have its own POST /api/reports quota
-      const resDistinctClientPost = await fetch(`${baseUrl}/api/reports`, {
+      // A lone RFC 7239 Forwarded header must not bypass either (same non-spoofable key).
+      const forwardedOnly = await fetch(`${url}/api/reports`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Forwarded-For': '203.0.113.99',
-          Forwarded: 'for=203.0.113.99;proto=https',
+          Forwarded: 'for="198.51.100.7:443";proto=https',
         },
         body: JSON.stringify({
-          offerName: 'Proxy Header Test Tool',
+          offerName: 'Forwarded Header Probe',
           reportType: 'new_resource',
-          details: 'Verifies proxy-forwarded client IPs are tracked independently.',
+          details: 'A lone Forwarded header must not reset the exhausted bucket.',
         }),
       });
-      assert.equal(resDistinctClientPost.status, 201);
+      assert.equal(forwardedOnly.status, 429);
     } finally {
       console.error = origError;
       console.warn = origWarn;
+      await closeOnce(server);
     }
 
     const combined = loggedErrors.join('\n');
     assert.ok(!combined.includes('ValidationError'), `Unexpected ValidationError: ${combined}`);
     assert.ok(!combined.includes('ERR_ERL_'), `Unexpected ERR_ERL error: ${combined}`);
+  });
+
+  it('honors distinct forwarded client IPs only when a trusted proxy is explicitly configured', async () => {
+    const { app } = createApp({
+      isProduction: true,
+      siteUrl: 'https://freestack.example.com',
+      strictSiteUrl: true,
+      denyFraming: true,
+      reportsPath: path.join(tmpReportsDir, 'reports-trusted-proxy.json'),
+      adminToken: validAdminToken,
+      offers: SAMPLE_OFFERS,
+      categories: CATEGORIES,
+      sourceRegistry: SOURCE_REGISTRY,
+      enableRateLimits: true,
+      trustProxy: 1,
+    });
+
+    const { server, url } = await listenOnce(app);
+    try {
+      const res = await fetch(`${url}/api/reports`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Forwarded-For': '203.0.113.99',
+        },
+        body: JSON.stringify({
+          offerName: 'Trusted Proxy Client',
+          reportType: 'new_resource',
+          details: 'Distinct forwarded IPs must have their own quota behind a trusted proxy.',
+        }),
+      });
+      assert.equal(res.status, 201);
+    } finally {
+      await closeOnce(server);
+    }
   });
 });

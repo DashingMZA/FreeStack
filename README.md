@@ -153,7 +153,7 @@ FreeStack ships a hardened Express backend with safe outbound routing, strict Zo
 | `GET /api/health` | Server readiness with live offer and category counts |
 | `GET /api/offers` | Paginated, Zod-validated JSON feed (`?q=`, `?category=`, `?card=`, `?pricing=`, `?sort=`, `?limit=24&offset=0`, max `limit=100`) |
 | `GET /api/quality-report` | Catalog verification breakdown (`verified`, `unverified`, `needs_review`, `expired`) & source coverage |
-| `POST /api/reports` | Same-origin, rate-limited (`5/hr`), Zod-validated community correction & resource submission queue |
+| `POST /api/reports` | Same-origin, rate-limited (`5/hr`, per non-spoofable client IP), Zod-validated community correction & resource submission queue |
 | `GET /api/reports` | Disabled by default (`404`); requires `Authorization: Bearer <ADMIN_TOKEN>` (`>= 32` chars) when enabled |
 | `GET /go/:slug` | Safe allowlisted outbound redirect (`official`, `signup`, `docs`, `pricing`) with domain-family verification |
 | `GET /sitemap.xml` & `GET /robots.txt` | Cached SEO sitemap & robots rules built strictly from `SITE_URL` |
@@ -181,6 +181,7 @@ Before opening a Pull Request:
 
 - **Zero Third-Party Browser Requests**: Variable fonts (`@fontsource-variable/*`) and all `7,880` provider logos (`/logos/*`) are self-hosted on-origin under a strict Content Security Policy (`default-src 'self'`, `script-src 'self'`, `img-src 'self' data:`, `frame-ancestors 'none'`).
 - **Hardened Server & Outbound Redirects**: Enforces `helmet` security headers, `express-rate-limit`, Zod input schemas, SSRF-safe link checking, and domain-verified `/go/:slug` redirects.
+- **Non-Spoofable Rate-Limit Keys**: `express` `trust proxy` defaults to `false`, so limiters key on the real TCP peer address. Set `TRUST_PROXY` (hop count or `IP/CIDR` allowlist) only behind a proxy that strips inbound forwarding headers — see [**DEPLOY.md**](./DEPLOY.md). Never set `TRUST_PROXY=true`.
 - **Deployment Guide**: See [**DEPLOY.md**](./DEPLOY.md) for production environment variables, reverse-proxy/TLS setup, and the 20-point launch security checklist.
 - **Vulnerability Disclosure**: Read our [**Security Policy**](./SECURITY.md) (also published at [`/.well-known/security.txt`](./public/.well-known/security.txt)) for responsible disclosure steps.
 

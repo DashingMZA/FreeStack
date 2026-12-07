@@ -65,7 +65,28 @@ Configure the following Cache Rules in order:
 
 ## 4. Environment Variables & Reverse Proxy Trust
 
-When running behind Cloudflare, Cloud Run, or nginx:
-- Set `TRUST_PROXY=1` so `express-rate-limit` reads the client IP from `X-Forwarded-For`.
+### Reverse-proxy trust (`TRUST_PROXY`) — REQUIRED READING
+
+`express` `trust proxy` now defaults to **`false`** (secure). Forwarding headers
+are trusted only when you explicitly opt in, because a directly-exposed origin
+otherwise lets any client forge `X-Forwarded-For` / `Forwarded` and reset every
+rate-limit bucket.
+
+- **Behind Cloudflare / Cloud Run / nginx / GCLB → set it explicitly:**
+  - Prefer an allowlist: `TRUST_PROXY=10.0.0.0/8,172.16.0.0/12,::1`
+  - Or an exact hop count: `TRUST_PROXY=1`
+- **Never set `TRUST_PROXY=true`** (unsafe — the app downgrades it to `1` with a warning).
+- **Directly exposed origin → leave `TRUST_PROXY` unset.**
+
+The proxy in front MUST strip/overwrite inbound `X-Forwarded-For`, `Forwarded`,
+`X-Real-IP`, and `X-Client-IP` before forwarding:
+- Cloudflare overwrites `CF-Connecting-IP`; ensure no rule re-injects the visitor header.
+- Cloud Run / GCLB *append* to `X-Forwarded-For`; trust only the correct hop count.
+
+Verify after deploy: `GET /api/health` returns `200`, and a rotated
+`X-Forwarded-For` no longer yields a fresh `RateLimit-Remaining` bucket from an
+exhausted client.
+
+Other environment variables:
 - Set `SITE_URL=https://<your-domain>` and `STRICT_SITE_URL=true` so canonical links, OpenGraph tags, `robots.txt`, and `sitemap.xml` use the exact production origin.
 - Keep `ADMIN_TOKEN` set to a high-entropy secret (`>= 32` characters) if enabling `GET /api/reports`.

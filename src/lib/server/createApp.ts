@@ -48,7 +48,7 @@ export interface CreateAppOptions {
   denyFraming?: boolean;
   reportsPath?: string;
   adminToken?: string;
-  trustProxy?: boolean | number | string;
+  trustProxy?: boolean | number | string | string[];
   offers: Offer[];
   categories: Category[];
   sourceRegistry: SourceRegistry;
@@ -329,11 +329,18 @@ function extractIpFromForwardedHeader(forwardedHeader: string | string[] | undef
 
 function resolveClientIpFromRequest(req: Request): string {
   const trustProxySetting = req.app?.get('trust proxy');
-  const trustsProxy = trustProxySetting !== false && trustProxySetting !== 0;
+  const trustsProxy =
+    trustProxySetting !== false &&
+    trustProxySetting !== 0 &&
+    trustProxySetting !== undefined &&
+    trustProxySetting !== null &&
+    !(Array.isArray(trustProxySetting) && trustProxySetting.length === 0);
 
+  // Only when a trusted proxy is explicitly configured is it safe to use a
+  // forwarded address. Express has already applied the configured hop count /
+  // CIDR list when computing req.ip.
   if (trustsProxy) {
-    const remoteAddr = req.socket?.remoteAddress;
-    if (req.ip && req.ip !== remoteAddr && net.isIP(req.ip)) {
+    if (req.ip && net.isIP(req.ip)) {
       return req.ip;
     }
     const forwardedIp = extractIpFromForwardedHeader(req.headers.forwarded);
@@ -342,8 +349,9 @@ function resolveClientIpFromRequest(req: Request): string {
     }
   }
 
-  const fallback = req.ip ?? req.socket?.remoteAddress ?? '127.0.0.1';
-  return net.isIP(fallback) ? fallback : '127.0.0.1';
+  // Secure default + fallback: the real TCP peer, which no header can forge.
+  const peer = req.socket?.remoteAddress ?? req.ip ?? '127.0.0.1';
+  return net.isIP(peer) ? peer : '127.0.0.1';
 }
 
 function buildSitemapXml(
@@ -659,22 +667,48 @@ export function createApp(options: CreateAppOptions) {
     next();
   });
 
-  // Default to 1 proxy hop (e.g., Cloud Run / AI Studio reverse proxy) unless explicitly disabled
+  // ── SECURITY: trust proxy must default to FALSE ──────────────────────────
+  // Trusting forwarding headers is only safe when a real proxy we control both
+  // appends them AND strips/stops client-supplied values. Defaulting to a hop
+  // count made req.ip attacker-controlled and let a spoofed X-Forwarded-For
+  // reset every rate-limit bucket. Operators behind a proxy MUST opt in below.
+  //   TRUST_PROXY=1                 -> trust exactly 1 proxy hop (Cloud Run/GCLB)
+  //   TRUST_PROXY=10.0.0.0/8,::1    -> trust specific proxy IPs/CIDRs (preferred)
+  //   TRUST_PROXY unset/""/false/0  -> do NOT trust forwarding headers (default)
   const rawTrustProxy = options.trustProxy ?? process.env.TRUST_PROXY;
-  const trustProxyVal =
-    rawTrustProxy === undefined || rawTrustProxy === '' ? 1 : rawTrustProxy;
+  let trustProxyVal: boolean | number | string | string[] = false;
 
-  if (trustProxyVal === false || trustProxyVal === 'false' || trustProxyVal === 0 || trustProxyVal === '0') {
-    app.set('trust proxy', false);
-  } else if (trustProxyVal === 'true' || trustProxyVal === true) {
-    app.set('trust proxy', 1);
-  } else if (typeof trustProxyVal === 'number') {
-    app.set('trust proxy', trustProxyVal);
-  } else if (/^\d+$/.test(String(trustProxyVal))) {
-    app.set('trust proxy', Number.parseInt(String(trustProxyVal), 10));
-  } else {
-    app.set('trust proxy', trustProxyVal);
+  if (rawTrustProxy !== undefined && rawTrustProxy !== '') {
+    if (
+      rawTrustProxy === false ||
+      rawTrustProxy === 'false' ||
+      rawTrustProxy === 0 ||
+      rawTrustProxy === '0'
+    ) {
+      trustProxyVal = false;
+    } else if (rawTrustProxy === true || rawTrustProxy === 'true') {
+      // Never trust ALL hops: with `true`, Express returns the left-most (fully
+      // client-controlled) XFF entry and express-rate-limit raises
+      // ERR_ERL_PERMISSIVE_TRUST_PROXY. Refuse and fall back to 1 hop.
+      console.warn(
+        '[FreeStack] TRUST_PROXY=true is unsafe (client-controlled XFF). ' +
+          'Falling back to 1 trusted hop; prefer an explicit hop count or CIDR list.'
+      );
+      trustProxyVal = 1;
+    } else if (typeof rawTrustProxy === 'number') {
+      trustProxyVal = rawTrustProxy;
+    } else if (/^\d+$/.test(String(rawTrustProxy).trim())) {
+      trustProxyVal = Number.parseInt(String(rawTrustProxy).trim(), 10);
+    } else {
+      // Comma-separated proxy IP / CIDR allowlist.
+      trustProxyVal = String(rawTrustProxy)
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
   }
+
+  app.set('trust proxy', trustProxyVal);
 
   // Enforce HTTPS redirect in production when behind a TLS-terminating proxy
   if (isProd) {
@@ -798,7 +832,8 @@ export function createApp(options: CreateAppOptions) {
     next();
   });
 
-  // Rate limiters (keyGenerator uses req.ip + RFC 7239 Forwarded + IPv6 subnet normalization)
+  // Rate-limit keys use the non-spoofable TCP peer by default; a forwarded
+  // address is honored only when trust proxy is explicitly configured.
   const keyGenerator = (req: Request) => ipKeyGenerator(resolveClientIpFromRequest(req), 56);
 
   const globalLimiter = rateLimit({
