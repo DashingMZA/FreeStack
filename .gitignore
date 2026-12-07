@@ -39,8 +39,25 @@ link-check-report.json
 .cursor/
 .windsurf/
 .playwright-cli/
+.commandcode/
+.hyperframes/
 r7-*.png
 public/assets/aistudio/
+brag-todo.md
+
+# Security & pentest scan outputs (never publish raw findings)
+strix_runs/
+zap-reports/
+tools/zap/
+SECURITY_AUDIT_REPORT.md
+
+# Generated media / launch-video scratch output
+brag-output/
+brag-output-*/
+*.mp4
+
+# Build artifacts that must not be committed stale
+src/lib/server/homeSsrBody.html
 
 # OS & editor files
 .DS_Store
@@ -53,7 +70,6 @@ Desktop.ini
 .vscode/*
 !.vscode/extensions.json
 
-# Security audit reports & raw performance traces
-SECURITY_AUDIT_REPORT.md
+# Raw performance traces
 perf/
 
