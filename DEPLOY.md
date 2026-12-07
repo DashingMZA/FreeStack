@@ -88,5 +88,62 @@ Verify after deploy: `GET /api/health` returns `200`, and a rotated
 exhausted client.
 
 Other environment variables:
+- The server loads `.env` at startup (`dotenv`); real environment variables always take precedence. See [`.env.example`](./.env.example) for every supported key.
 - Set `SITE_URL=https://<your-domain>` and `STRICT_SITE_URL=true` so canonical links, OpenGraph tags, `robots.txt`, and `sitemap.xml` use the exact production origin.
 - Keep `ADMIN_TOKEN` set to a high-entropy secret (`>= 32` characters) if enabling `GET /api/reports`.
+
+---
+
+## 5. Scale-Out & Runtime State (Read Before Running More Than One Replica)
+
+FreeStack keeps two pieces of runtime state in the process, and both behave
+differently once you run behind a load balancer:
+
+1. **Rate-limit counters are in-memory and per-instance.** With `N` replicas the
+   effective limit is roughly `limit x N`, and each replica keeps its own
+   buckets. For a single instance this is correct. If you scale out, either
+   swap in a shared store (`rate-limit-redis`) or terminate abuse control at the
+   edge (Cloudflare Rate Limiting / WAF) and treat the app limiter as a backstop.
+2. **The community report queue is a single JSON file on local disk**
+   (`data/reports.json`, overridable via `REPORTS_PATH`). On an ephemeral host
+   (Cloud Run, App Engine, most PaaS) the file is discarded on every restart or
+   redeploy. Point `REPORTS_PATH` at a persistent volume, or the moderation queue
+   is lost silently. The `5/hr` per-client cap and the `200/day` global cap still
+   apply while a process is alive.
+
+HSTS note: `Strict-Transport-Security` is only emitted in production and only
+means anything when the browser reached the site over **HTTPS**. On a plain-HTTP
+listener the header is ignored by browsers — terminate TLS at the edge (or in the
+proxy) and let it pass through.
+
+Stored-report content: report `offerName` and `details` are persisted verbatim and
+served only as JSON behind `ADMIN_TOKEN`. That is safe today. If you build a
+maintainer UI that renders them into HTML, context-encode on output (never inject
+raw report text into the DOM or an email template).
+
+---
+
+## 6. Production Launch Hardening Checklist
+
+Run through this before pointing real traffic at a new deployment:
+
+1. TLS terminated at the edge; the origin is not reachable over plain HTTP from the internet.
+2. `NODE_ENV=production` so the bundled server and hashed assets are served.
+3. `SITE_URL` set to the exact production origin (`https://...`).
+4. `STRICT_SITE_URL=true` so a missing/non-HTTPS `SITE_URL` fails fast at startup.
+5. `TRUST_PROXY` set to the real hop count or a proxy `IP/CIDR` allowlist — never `true`.
+6. `TRUST_PROXY` left **unset** if the origin is directly exposed.
+7. The reverse proxy strips/overwrites inbound `X-Forwarded-For`, `Forwarded`, `X-Real-IP`, and `X-Client-IP`.
+8. `GET /api/health` returns `200` and rotating `X-Forwarded-For` cannot reset an exhausted rate-limit bucket.
+9. `ADMIN_TOKEN` is a high-entropy secret of `>= 32` characters, or `GET /api/reports` is left disabled.
+10. `REPORTS_PATH` points at persistent storage if the host is ephemeral.
+11. Rate-limit store is shared (or edge-enforced) before running more than one replica.
+12. `npm run verify` passes in CI (lint + tests + `validate:data` + build + perf budgets).
+13. `npm run audit:prod` is clean of high/critical advisories, or each finding is triaged.
+14. `npm ci --ignore-scripts` is used so install scripts and unlocked deps cannot run.
+15. `package-lock.json` is committed and the only lockfile.
+16. CSP contains no `unsafe-inline` or wildcards; inline styles/scripts stay hash-pinned.
+17. `DENY_FRAMING` is enabled unless you intentionally embed the app in an AI Studio iframe.
+18. `.env` and `data/reports*.json` are never committed (both are git-ignored).
+19. `/assets/*`, `/logos/*`, `/fonts/*` are served immutable and cached; HTML stays `no-cache` + `ETag`.
+20. Post-launch: watch `429` rates and `GET /api/reports` auth failures for anomalies.
