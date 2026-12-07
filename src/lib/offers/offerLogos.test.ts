@@ -93,6 +93,10 @@ test('specific AI models and 3rd-party company integrations resolve to their exa
   assert.equal(resolveOfferBrandLogoSrc(bySlug.get('cloudflare-pages-workers')!), '/logos/cloudflare.svg');
   assert.equal(resolveOfferBrandLogoSrc(bySlug.get('baidu-ernie-image-alibaba-z-image')!), '/logos/brand-baidu.svg');
   assert.equal(resolveOfferBrandLogoSrc(bySlug.get('openai-gpt-oss-120b-20b-free')!), '/logos/brand-openai.svg');
+  assert.equal(
+    resolveOfferBrandLogoSrc(bySlug.get('melega-space-public-read-api')!),
+    '/logos/brand-melegaspace.png'
+  );
 
   const publicDir = path.resolve(process.cwd(), 'public');
   const openaiSvg = fs.readFileSync(path.join(publicDir, 'logos/brand-openai.svg'), 'utf8');

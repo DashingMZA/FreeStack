@@ -243,3 +243,76 @@ export function createPrivacyRequestRecord(
     status: 'received_pending_verification',
   };
 }
+
+/**
+ * Minimized statutory receipt safe for ephemeral sessionStorage.
+ * Intentionally excludes all personally identifiable information (fullName, email,
+ * stateOrRegion, free-text details, nomineeName, nomineeContact).
+ */
+export interface MinimizedPrivacyReceipt {
+  ticketId: string;
+  jurisdiction: LegalJurisdiction;
+  requestType: PrivacyRequestType;
+  submittedAt: string;
+  ackDueBy: string;
+  resolutionDueBy: string;
+  applicableLaw: string;
+  status: 'received_pending_verification';
+}
+
+export function toMinimizedPrivacyReceipt(
+  record: SubmittedPrivacyRequest
+): MinimizedPrivacyReceipt {
+  return {
+    ticketId: record.ticketId,
+    jurisdiction: record.jurisdiction,
+    requestType: record.requestType,
+    submittedAt: record.submittedAt,
+    ackDueBy: record.ackDueBy,
+    resolutionDueBy: record.resolutionDueBy,
+    applicableLaw: record.applicableLaw,
+    status: record.status,
+  };
+}
+
+const VALID_JURISDICTIONS = new Set<string>(Object.keys(JURISDICTION_SPECS));
+const VALID_REQUEST_TYPES = new Set<string>(Object.keys(PRIVACY_REQUEST_TYPE_LABELS));
+
+export function parseMinimizedReceipts(raw: string | null): MinimizedPrivacyReceipt[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const results: MinimizedPrivacyReceipt[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      if (
+        typeof obj.ticketId === 'string' &&
+        typeof obj.jurisdiction === 'string' &&
+        VALID_JURISDICTIONS.has(obj.jurisdiction) &&
+        typeof obj.requestType === 'string' &&
+        VALID_REQUEST_TYPES.has(obj.requestType) &&
+        typeof obj.submittedAt === 'string' &&
+        typeof obj.ackDueBy === 'string' &&
+        typeof obj.resolutionDueBy === 'string' &&
+        typeof obj.applicableLaw === 'string'
+      ) {
+        results.push({
+          ticketId: obj.ticketId,
+          jurisdiction: obj.jurisdiction as LegalJurisdiction,
+          requestType: obj.requestType as PrivacyRequestType,
+          submittedAt: obj.submittedAt,
+          ackDueBy: obj.ackDueBy,
+          resolutionDueBy: obj.resolutionDueBy,
+          applicableLaw: obj.applicableLaw,
+          status: 'received_pending_verification',
+        });
+      }
+    }
+    return results;
+  } catch {
+    return [];
+  }
+}
+

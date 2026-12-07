@@ -307,3 +307,95 @@ export function safeJsonLdSerialize(data: unknown): string {
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
 }
+
+export interface HardenCookieOptions {
+  isProduction?: boolean;
+  defaultSameSite?: 'Strict' | 'Lax' | 'None';
+  partitioned?: boolean;
+}
+
+/**
+ * Ensures any Set-Cookie header enforces server-only (HttpOnly), HTTPS-only (Secure when
+ * applicable), SameSite, and Path attributes so cookies cannot be read by client scripts.
+ */
+export function hardenSetCookieHeader(
+  rawCookie: string,
+  options: HardenCookieOptions = {}
+): string {
+  // Drop any CRLF header-injection suffix completely rather than concatenating it
+  const firstLine = rawCookie.split(/[\r\n]/)[0] ?? '';
+  const sanitized = firstLine.replace(/\u0000/g, '').trim();
+  if (!sanitized) return '';
+
+  const parts = sanitized
+    .split(';')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return '';
+
+  const [nameValue, ...attrs] = parts;
+  let hasHttpOnly = false;
+  let hasSecure = false;
+  let hasPath = false;
+  let sameSiteValue: string | null = null;
+  let hasPartitioned = false;
+
+  const normalizedAttrs: string[] = [];
+  for (const attr of attrs) {
+    const lower = attr.toLowerCase();
+    if (lower === 'httponly') {
+      hasHttpOnly = true;
+      normalizedAttrs.push('HttpOnly');
+      continue;
+    }
+    if (lower === 'secure') {
+      hasSecure = true;
+      normalizedAttrs.push('Secure');
+      continue;
+    }
+    if (lower === 'partitioned') {
+      hasPartitioned = true;
+      normalizedAttrs.push('Partitioned');
+      continue;
+    }
+    if (lower.startsWith('path=')) {
+      hasPath = true;
+      normalizedAttrs.push(attr);
+      continue;
+    }
+    if (lower.startsWith('samesite=')) {
+      const val = attr.slice('samesite='.length).trim().toLowerCase();
+      if (val === 'strict') sameSiteValue = 'Strict';
+      else if (val === 'none') sameSiteValue = 'None';
+      else sameSiteValue = 'Lax';
+      normalizedAttrs.push(`SameSite=${sameSiteValue}`);
+      continue;
+    }
+    normalizedAttrs.push(attr);
+  }
+
+  if (!hasPath) {
+    normalizedAttrs.push('Path=/');
+  }
+
+  if (!sameSiteValue) {
+    sameSiteValue = options.defaultSameSite ?? 'Lax';
+    normalizedAttrs.push(`SameSite=${sameSiteValue}`);
+  }
+
+  if (!hasHttpOnly) {
+    normalizedAttrs.push('HttpOnly');
+  }
+
+  const requireSecure = options.isProduction !== false || sameSiteValue === 'None' || Boolean(options.partitioned);
+  if (requireSecure && !hasSecure) {
+    normalizedAttrs.push('Secure');
+  }
+
+  if ((options.partitioned || sameSiteValue === 'None') && !hasPartitioned && requireSecure) {
+    normalizedAttrs.push('Partitioned');
+  }
+
+  return [nameValue, ...normalizedAttrs].join('; ');
+}
+

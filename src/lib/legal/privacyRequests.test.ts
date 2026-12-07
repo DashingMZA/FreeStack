@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   createPrivacyRequestRecord,
   JURISDICTION_SPECS,
+  parseMinimizedReceipts,
+  toMinimizedPrivacyReceipt,
   validatePrivacyRequestInput,
 } from './privacyRequests';
 
@@ -72,5 +74,50 @@ test('privacyRequests (India DPDP Act, US CCPA/CPRA, EU GDPR & Global compliance
     assert.match(record.ticketId, /^FS-USPRIV-2026-[A-Z0-9]{6}$/);
     assert.equal(record.resolutionDueBy, '2026-12-16T00:00:00.000Z'); // +45 days per CCPA
     assert.equal(JURISDICTION_SPECS.usa.resolutionDays, 45);
+  });
+
+  await t.test('strips all PII when creating minimized sessionStorage receipts and sanitizes stored JSON', () => {
+    const fixedNow = new Date('2026-11-15T10:00:00.000Z');
+    const fullRecord = createPrivacyRequestRecord(
+      {
+        jurisdiction: 'india',
+        requestType: 'nominate_representative',
+        fullName: 'Aarav Sharma',
+        email: 'aarav.private@example.in',
+        stateOrRegion: 'Maharashtra, India',
+        details: 'Sensitive personal details that must never enter persistent browser storage.',
+        nomineeName: 'Priya Sharma',
+        nomineeContact: 'priya.private@example.in',
+        verifiedIdentity: true,
+      },
+      fixedNow
+    );
+
+    const minimized = toMinimizedPrivacyReceipt(fullRecord);
+    assert.equal(minimized.ticketId, fullRecord.ticketId);
+    assert.equal(minimized.jurisdiction, 'india');
+    assert.equal(minimized.requestType, 'nominate_representative');
+    assert.equal(minimized.ackDueBy, fullRecord.ackDueBy);
+    assert.equal(minimized.resolutionDueBy, fullRecord.resolutionDueBy);
+
+    const serialized = JSON.stringify(minimized);
+    assert.ok(!serialized.includes('Aarav Sharma'));
+    assert.ok(!serialized.includes('aarav.private@example.in'));
+    assert.ok(!serialized.includes('Priya Sharma'));
+    assert.ok(!serialized.includes('priya.private@example.in'));
+    assert.ok(!serialized.includes('Maharashtra'));
+    assert.ok(!serialized.includes('Sensitive personal details'));
+
+    // Parsing rejects malformed items and strips any unexpected PII properties
+    const rawWithTamperedPii = JSON.stringify([
+      { ...minimized, email: 'injected@example.com', fullName: 'Injected Name' },
+      { ticketId: 'bad', jurisdiction: 'mars' },
+    ]);
+    const parsed = parseMinimizedReceipts(rawWithTamperedPii);
+    assert.equal(parsed.length, 1);
+    assert.equal(parsed[0].ticketId, minimized.ticketId);
+    assert.equal('email' in parsed[0], false);
+    assert.equal('fullName' in parsed[0], false);
+    assert.deepEqual(parseMinimizedReceipts('{not-json'), []);
   });
 });

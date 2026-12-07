@@ -43,6 +43,7 @@ const SLUG_TO_LOGO_PATH: Record<string, string> = {
 
   // APIs & Integrations
   'github-rest-graphql-api': '/logos/github.svg',
+  'melega-space-public-read-api': '/logos/brand-melegaspace.png',
   'open-meteo-weather-api': '/logos/open-meteo.png',
   'resend-free-tier': '/logos/resend.svg',
 
@@ -1048,6 +1049,7 @@ const PROVIDER_FALLBACKS: Array<[RegExp, string]> = [
   [/dots\s*studio|dots3/i, '/logos/brand-dotsstudio.svg'],
   [/apertus|swiss-ai/i, '/logos/brand-apertus.png'],
   [/bigcode|starcoder/i, '/logos/brand-bigcode.png'],
+  [/melega(?:\s*space|\.space)?/i, '/logos/brand-melegaspace.png'],
   [/workers\s*ai/i, '/logos/cloudflare.svg'],
   [/cerebras/i, '/logos/brand-cerebras.svg'],
   [/groq/i, '/logos/groq.svg'],

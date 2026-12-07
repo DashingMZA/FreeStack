@@ -5,6 +5,7 @@ import { getCategoryBySlug, getOfferBySlug } from './lib/data/resources';
 import { isLikelyNetworkOrLoadMessage } from './lib/errors/errorClassification';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { SiteFooter } from './components/layout/SiteFooter';
+import { ErrorFallbackPage } from './components/layout/ErrorFallbackPage';
 import { HomePage } from './pages/HomePage';
 
 function lazyWithRetry<T extends React.ComponentType<any>>(
@@ -13,13 +14,24 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
   return lazy(async () => {
     try {
       return await importer();
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error ?? '');
+    } catch (firstError) {
+      const msg = firstError instanceof Error ? firstError.message : String(firstError ?? '');
+      const isChunkError =
+        /dynamically imported module|importing a module script|chunk/i.test(msg);
+
       if (
         typeof window !== 'undefined' &&
         (typeof navigator === 'undefined' || navigator.onLine) &&
-        /dynamically imported module|importing a module script|chunk/i.test(msg)
+        isChunkError
       ) {
+        // Retry once after a short delay to ride out brief dev-server restarts or hiccups
+        await new Promise((resolve) => window.setTimeout(resolve, 300));
+        try {
+          return await importer();
+        } catch {
+          // Fall through to guarded one-time reload or error boundary
+        }
+
         try {
           const key = 'freestack-chunk-reload-ts';
           const lastReload = Number(window.sessionStorage.getItem(key) || '0');
@@ -33,7 +45,7 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
           // Ignore storage errors
         }
       }
-      throw error;
+      throw firstError;
     }
   });
 }
@@ -69,11 +81,6 @@ const DesignSystemPage = lazyWithRetry(() =>
 const LegalCenterPage = lazyWithRetry(() =>
   import('./pages/LegalCenterPage').then((m) => ({ default: m.LegalCenterPage }))
 );
-const ErrorFallbackPage = lazyWithRetry(() =>
-  import('./components/layout/ErrorFallbackPage').then((m) => ({
-    default: m.ErrorFallbackPage,
-  }))
-);
 
 function DelayedRouteSkeleton() {
   const [show, setShow] = useState(false);
@@ -95,23 +102,6 @@ function DelayedRouteSkeleton() {
           <div key={idx} className="h-[280px] rounded-[24px] bg-daylight animate-pulse" />
         ))}
       </div>
-    </div>
-  );
-}
-
-function MinimalBoundaryFallback({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div className="max-w-xl mx-auto px-4 py-16 text-center flex flex-col items-center gap-4">
-      <h1 className="font-[var(--font-wallop)] font-bold text-2xl text-midnight-mouth">
-        Unable to load this view
-      </h1>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="bg-midnight-mouth text-daylight font-[var(--font-wallop)] font-semibold text-sm rounded-full px-5 py-2.5 cursor-pointer"
-      >
-        Reload page
-      </button>
     </div>
   );
 }
@@ -148,14 +138,12 @@ class RouteErrorBoundary extends Component<
         }
       };
       return (
-        <Suspense fallback={<MinimalBoundaryFallback onRetry={handleRetry} />}>
-          <ErrorFallbackPage
-            explicitVariant={online ? 'load_error' : 'offline'}
-            errorMessage={this.state.errorMessage}
-            onNavigate={this.props.onNavigate}
-            onRetry={handleRetry}
-          />
-        </Suspense>
+        <ErrorFallbackPage
+          explicitVariant={online ? 'load_error' : 'offline'}
+          errorMessage={this.state.errorMessage}
+          onNavigate={this.props.onNavigate}
+          onRetry={handleRetry}
+        />
       );
     }
     return this.props.children;

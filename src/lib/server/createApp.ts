@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import type { OutgoingHttpHeaders } from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -25,6 +26,7 @@ import type { AiModalityId } from '../ai/aiModelMetadata.ts';
 import { generateDataQualityReport } from '../validation/offerValidator.ts';
 import {
   escapeXml,
+  hardenSetCookieHeader,
   hasPollutedQuery,
   isSafeExternalHttpsUrl,
   isSafeRedirectDestination,
@@ -53,8 +55,123 @@ export interface CreateAppOptions {
   categories: Category[];
   sourceRegistry: SourceRegistry;
   enableRateLimits?: boolean;
+  /** FreeStack is cookie-free by default; when false (default), accidental Set-Cookie headers are stripped. When true, cookies are hardened with HttpOnly/Secure/SameSite. */
+  allowCookies?: boolean;
   /** Pre-rendered home React tree; injected by tests, loaded from disk in production builds. */
   homeSsrBody?: string;
+}
+
+/**
+ * Express middleware enforcing a strict server-side cookie policy:
+ * - By default (allowCookies=false), strips any accidental Set-Cookie headers across
+ *   setHeader, append, and writeHead so no client-readable or unintended cookies are emitted.
+ * - When allowCookies=true, enforces HttpOnly, Secure (in production), SameSite, and Path=/
+ *   on every Set-Cookie value.
+ */
+export function createCookieGuardrailMiddleware(options: {
+  allowCookies: boolean;
+  isProduction: boolean;
+}) {
+  const { allowCookies, isProduction } = options;
+
+  return (_req: Request, res: Response, next: NextFunction): void => {
+    const sanitizeCookieHeaderValue = (
+      val: number | string | readonly string[]
+    ): string | string[] | null => {
+      if (!allowCookies) return null;
+      const list = Array.isArray(val) ? val.map(String) : [String(val)];
+      const hardened = list
+        .map((entry) =>
+          hardenSetCookieHeader(entry, {
+            isProduction,
+            defaultSameSite: 'Lax',
+          })
+        )
+        .filter(Boolean);
+      if (hardened.length === 0) return null;
+      return hardened.length === 1 ? hardened[0] : hardened;
+    };
+
+    const origSetHeader = res.setHeader.bind(res);
+    res.setHeader = ((name: string, value: number | string | readonly string[]) => {
+      if (name.toLowerCase() === 'set-cookie') {
+        const nextVal = sanitizeCookieHeaderValue(value);
+        if (nextVal === null) {
+          res.removeHeader('Set-Cookie');
+          return res;
+        }
+        return origSetHeader(name, nextVal);
+      }
+      return origSetHeader(name, value);
+    }) as typeof res.setHeader;
+
+    const origAppend = res.append.bind(res);
+    res.append = ((field: string, val?: string[] | string) => {
+      if (field.toLowerCase() === 'set-cookie') {
+        if (!allowCookies || val === undefined) {
+          res.removeHeader('Set-Cookie');
+          return res;
+        }
+        const nextVal = sanitizeCookieHeaderValue(val);
+        if (nextVal === null) {
+          res.removeHeader('Set-Cookie');
+          return res;
+        }
+        return origAppend(field, nextVal);
+      }
+      return origAppend(field, val);
+    }) as typeof res.append;
+
+    const origWriteHead = res.writeHead.bind(res);
+    res.writeHead = ((
+      statusCode: number,
+      statusMessageOrHeaders?: unknown,
+      maybeHeaders?: unknown
+    ) => {
+      const sanitizeHeadersObject = (headersObj: unknown): unknown => {
+        if (!headersObj || typeof headersObj !== 'object' || Array.isArray(headersObj)) {
+          return headersObj;
+        }
+        const copy: Record<string, unknown> = { ...(headersObj as Record<string, unknown>) };
+        for (const key of Object.keys(copy)) {
+          if (key.toLowerCase() === 'set-cookie') {
+            const raw = copy[key];
+            const nextVal =
+              raw !== undefined && raw !== null
+                ? sanitizeCookieHeaderValue(raw as string | readonly string[])
+                : null;
+            if (nextVal === null) {
+              delete copy[key];
+            } else {
+              copy[key] = nextVal;
+            }
+          }
+        }
+        return copy;
+      };
+
+      if (!allowCookies) {
+        res.removeHeader('Set-Cookie');
+      }
+
+      if (typeof statusMessageOrHeaders === 'string') {
+        return origWriteHead(
+          statusCode,
+          statusMessageOrHeaders,
+          sanitizeHeadersObject(maybeHeaders) as OutgoingHttpHeaders | undefined
+        );
+      }
+      if (statusMessageOrHeaders !== undefined) {
+        return origWriteHead(
+          statusCode,
+          sanitizeHeadersObject(statusMessageOrHeaders) as OutgoingHttpHeaders | undefined
+        );
+      }
+      return origWriteHead(statusCode);
+    }) as typeof res.writeHead;
+
+    next();
+  };
 }
 
 const VALID_CATEGORY_SLUGS = [
@@ -660,6 +777,9 @@ export function createApp(options: CreateAppOptions) {
   }
   const app = express();
   app.disable('x-powered-by');
+  const allowCookies = options.allowCookies === true;
+
+  app.use(createCookieGuardrailMiddleware({ allowCookies, isProduction: isProd }));
 
   // Keep API JSON responses out of search engine indexes without blocking crawlers in robots.txt
   app.use('/api', (_req, res, next) => {
@@ -1130,7 +1250,8 @@ export function createApp(options: CreateAppOptions) {
 
   // Admin-authenticated GET /api/reports (disabled if ADMIN_TOKEN is unset or <32 chars)
   app.get('/api/reports', (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
     if (!adminToken || adminToken.trim().length < 32) {
       res.status(404).json({ error: 'Endpoint disabled' });
       return;
@@ -1145,7 +1266,8 @@ export function createApp(options: CreateAppOptions) {
 
   // Same-origin, rate-limited, Zod-validated POST /api/reports
   app.post('/api/reports', reportsPostLimiter, (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
 
     const contentType = req.headers['content-type'] ?? '';
     if (!contentType.toLowerCase().includes('application/json')) {

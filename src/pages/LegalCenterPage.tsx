@@ -19,9 +19,12 @@ import {
 import {
   createPrivacyRequestRecord,
   JURISDICTION_SPECS,
+  parseMinimizedReceipts,
   PRIVACY_REQUEST_TYPE_LABELS,
+  toMinimizedPrivacyReceipt,
   validatePrivacyRequestInput,
   type LegalJurisdiction,
+  type MinimizedPrivacyReceipt,
   type PrivacyRequestType,
   type SubmittedPrivacyRequest,
 } from '../lib/legal/privacyRequests';
@@ -36,7 +39,9 @@ interface LegalCenterPageProps {
   onNavigate: (path: string, options?: NavigateOptions) => void;
 }
 
-const STORAGE_KEY_REQUESTS = 'freestack-privacy-requests-v1';
+const LEGACY_STORAGE_KEY_REQUESTS = 'freestack-privacy-requests-v1';
+const SESSION_KEY_RECEIPTS = 'freestack-privacy-receipts-v2';
+const EXTRA_SESSION_KEYS = ['freestack-chunk-reload-ts'];
 
 const KNOWN_LOCAL_KEYS = [
   {
@@ -52,12 +57,29 @@ const KNOWN_LOCAL_KEYS = [
     category: 'User-Initiated Submission',
   },
   {
-    key: 'freestack-privacy-requests-v1',
-    storage: 'localStorage',
-    purpose: 'Stores your local Privacy Request / Grievance receipts on your device for your reference.',
-    category: 'Local Receipt Log',
+    key: SESSION_KEY_RECEIPTS,
+    storage: 'sessionStorage',
+    purpose:
+      'Stores minimized ticket IDs and SLA timestamps for this tab only (zero name, email, or personal details; auto-clears when tab closes).',
+    category: 'Minimized Session Receipt Log',
   },
 ];
+
+function summarizeStoredValue(raw: string | null): string {
+  if (raw === null) return 'Not set';
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return `${parsed.length} ${parsed.length === 1 ? 'entry' : 'entries'}`;
+    }
+    if (parsed && typeof parsed === 'object') {
+      return 'Stored object';
+    }
+  } catch {
+    // Non-JSON scalar value
+  }
+  return `${raw.length} chars`;
+}
 
 export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps) {
   const [selectedJurisdiction, setSelectedJurisdiction] = useState<LegalJurisdiction>('india');
@@ -73,7 +95,10 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
 
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [latestTicket, setLatestTicket] = useState<SubmittedPrivacyRequest | null>(null);
-  const [submittedRequests, setSubmittedRequests] = useState<SubmittedPrivacyRequest[]>([]);
+  // Full request details stay in memory for the active page view only (never written to browser storage)
+  const [inMemoryRequests, setInMemoryRequests] = useState<SubmittedPrivacyRequest[]>([]);
+  // Minimized, PII-free receipts persisted only in ephemeral sessionStorage for the current tab
+  const [submittedReceipts, setSubmittedReceipts] = useState<MinimizedPrivacyReceipt[]>([]);
   const [localStorageSnapshot, setLocalStorageSnapshot] = useState<
     Array<{ key: string; present: boolean; valuePreview: string }>
   >([]);
@@ -81,6 +106,16 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
 
   const refreshLocalSnapshot = () => {
     if (typeof window === 'undefined') return;
+
+    // Automatically purge any legacy plaintext privacy request records from persistent localStorage
+    try {
+      if (window.localStorage.getItem(LEGACY_STORAGE_KEY_REQUESTS) !== null) {
+        window.localStorage.removeItem(LEGACY_STORAGE_KEY_REQUESTS);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
     const snap = KNOWN_LOCAL_KEYS.map((item) => {
       try {
         const store =
@@ -89,7 +124,7 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
         return {
           key: item.key,
           present: val !== null,
-          valuePreview: val ? (val.length > 48 ? `${val.slice(0, 48)}…` : val) : 'Not set',
+          valuePreview: summarizeStoredValue(val),
         };
       } catch {
         return { key: item.key, present: false, valuePreview: 'Unavailable' };
@@ -98,15 +133,10 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
     setLocalStorageSnapshot(snap);
 
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY_REQUESTS);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setSubmittedRequests(parsed);
-      } else {
-        setSubmittedRequests([]);
-      }
+      const raw = window.sessionStorage.getItem(SESSION_KEY_RECEIPTS);
+      setSubmittedReceipts(parseMinimizedReceipts(raw));
     } catch {
-      setSubmittedRequests([]);
+      setSubmittedReceipts([]);
     }
   };
 
@@ -147,11 +177,13 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
       verifiedIdentity,
     });
 
-    const nextList = [record, ...submittedRequests];
-    setSubmittedRequests(nextList);
+    const minimized = toMinimizedPrivacyReceipt(record);
+    const nextReceipts = [minimized, ...submittedReceipts];
+    setInMemoryRequests((prev) => [record, ...prev]);
+    setSubmittedReceipts(nextReceipts);
     setLatestTicket(record);
     try {
-      window.localStorage.setItem(STORAGE_KEY_REQUESTS, JSON.stringify(nextList));
+      window.sessionStorage.setItem(SESSION_KEY_RECEIPTS, JSON.stringify(nextReceipts));
     } catch {
       // ignore storage quota errors
     }
@@ -165,10 +197,16 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
         window.localStorage.removeItem(item.key);
         window.sessionStorage.removeItem(item.key);
       }
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY_REQUESTS);
+      window.sessionStorage.removeItem(LEGACY_STORAGE_KEY_REQUESTS);
+      for (const extraKey of EXTRA_SESSION_KEYS) {
+        window.sessionStorage.removeItem(extraKey);
+      }
     } catch {
       // ignore
     }
-    setSubmittedRequests([]);
+    setInMemoryRequests([]);
+    setSubmittedReceipts([]);
     setLatestTicket(null);
     setPurgedNotice(true);
     refreshLocalSnapshot();
@@ -184,7 +222,8 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
         'EU / UK GDPR Article 20 Data Portability',
       ],
       localBrowserKeys: localStorageSnapshot,
-      submittedPrivacyRequests: submittedRequests,
+      submittedPrivacyReceipts: submittedReceipts,
+      currentSessionSubmittedRequests: inMemoryRequests,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -311,10 +350,11 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
               <button
                 key={key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setSelectedJurisdiction(key)}
                 className={`rounded-[14px] p-3 text-left flex flex-col justify-between gap-1.5 filter-pill cursor-pointer border ${
                   active
-                    ? 'bg-midnight-mouth text-daylight border-midnight-mouth shadow-xs'
+                    ? 'bg-grass-green/25 text-midnight-mouth border-grass-green ring-1 ring-grass-green/60 shadow-xs'
                     : 'bg-paper text-midnight-mouth border-midnight-mouth/8 hover:bg-sunshine-yellow/40'
                 }`}
               >
@@ -323,12 +363,12 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
                     {spec.shortLabel}
                   </span>
                   {active && (
-                    <span className="bg-grass-green text-[#101014] text-[10.5px] font-[var(--font-wallop)] font-bold px-2 py-0.5 rounded-full">
+                    <span className="bg-grass-green text-midnight-mouth text-[10.5px] font-[var(--font-wallop)] font-bold px-2 py-0.5 rounded-full">
                       Active
                     </span>
                   )}
                 </div>
-                <span className="font-[var(--font-inter)] text-[11.5px] opacity-80 line-clamp-2">
+                <span className="font-[var(--font-inter)] text-[11.5px] text-ink/85 line-clamp-2">
                   {spec.primaryLaws[0]}
                 </span>
               </button>
@@ -386,7 +426,7 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
             {[
               {
                 title: 'Zero Accounts or Cookies',
-                desc: 'Browse all 7,880+ developer offers, quotas, and source citations publicly without creating an account, setting cookies, or providing personal identifiers.',
+                desc: 'Browse all 7,880+ developer offers, quotas, and source citations publicly without creating an account. Server guardrails strip accidental Set-Cookie headers so no client-readable session cookies are ever emitted.',
               },
               {
                 title: 'Zero Third-Party Trackers',
@@ -612,30 +652,30 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
             </div>
 
             <div className="bg-paper rounded-[14px] p-3.5 text-[12.5px] font-[var(--font-inter)] text-ink/90 border border-midnight-mouth/8">
-              <strong>How this portal works (Local-First Architecture):</strong> Submitting this form creates a timestamped receipt in your browser&apos;s <code className="font-[var(--font-mono)]">localStorage</code> for your statutory records. No personal data from this form is transmitted to FreeStack&apos;s server.
+              <strong>Privacy-Minimized Local Architecture:</strong> Your personal details (name, email, and request text) stay in memory only during this view so you can download a JSON copy immediately—they are <strong>never</strong> written to persistent <code className="font-[var(--font-mono)]">localStorage</code> or sent to FreeStack&apos;s server. Only a PII-free ticket ID and SLA summary is kept in <code className="font-[var(--font-mono)]">sessionStorage</code> until you close this tab.
             </div>
 
             {latestTicket && (
               <div
                 role="status"
                 data-testid="privacy-request-receipt"
-                className="bg-grass-green rounded-[16px] p-4 flex flex-col gap-2 text-[#101014]"
+                className="bg-grass-green/25 border border-grass-green rounded-[16px] p-4 flex flex-col gap-2 text-midnight-mouth"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
                     <span className="font-[var(--font-wallop)] font-bold text-[15px]">
-                      Local Receipt Generated — Ticket {latestTicket.ticketId}
+                      Receipt Generated — Ticket {latestTicket.ticketId}
                     </span>
                   </div>
-                  <span className="font-[var(--font-mono)] text-[11.5px] bg-white/80 px-2.5 py-0.5 rounded-full">
+                  <span className="font-[var(--font-mono)] text-[11.5px] bg-paper px-2.5 py-0.5 rounded-full">
                     {JURISDICTION_SPECS[latestTicket.jurisdiction].shortLabel}
                   </span>
                 </div>
                 <p className="font-[var(--font-inter)] text-[12.5px] leading-[1.45]">
-                  Saved locally in your browser under <strong>{latestTicket.applicableLaw}</strong>. Target acknowledgement window:{' '}
+                  Generated under <strong>{latestTicket.applicableLaw}</strong>. Target acknowledgement window:{' '}
                   <strong>{formatDate(latestTicket.ackDueBy)}</strong>; target resolution window:{' '}
-                  <strong>{formatDate(latestTicket.resolutionDueBy)}</strong>.
+                  <strong>{formatDate(latestTicket.resolutionDueBy)}</strong>. Personal details are kept in memory only—use <strong>Export JSON</strong> to save a copy before closing this tab.
                 </p>
               </div>
             )}
@@ -947,14 +987,14 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
               </p>
             </div>
 
-            {/* Submitted Request Receipts */}
-            {submittedRequests.length > 0 && (
+            {/* Submitted Request Receipts (Minimized, PII-Free) */}
+            {submittedReceipts.length > 0 && (
               <div className="bg-daylight rounded-[22px] p-5 flex flex-col gap-2.5 border border-midnight-mouth/8">
                 <h3 className="font-[var(--font-wallop)] font-bold text-[16px] text-midnight-mouth">
-                  Your Logged Request Receipts ({submittedRequests.length})
+                  Session Receipt Log ({submittedReceipts.length})
                 </h3>
                 <div className="flex flex-col gap-2 max-h-[240px] overflow-y-auto pr-1">
-                  {submittedRequests.map((req) => (
+                  {submittedReceipts.map((req) => (
                     <div
                       key={req.ticketId}
                       className="bg-paper rounded-[12px] p-3 flex flex-col gap-1 border border-midnight-mouth/6"
@@ -963,12 +1003,13 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
                         <span className="font-[var(--font-mono)] font-semibold text-[12px] text-midnight-mouth">
                           {req.ticketId}
                         </span>
-                        <span className="font-[var(--font-wallop)] text-[11px] bg-grass-green text-[#101014] px-2 py-0.5 rounded-full">
+                        <span className="font-[var(--font-wallop)] text-[11px] bg-grass-green text-midnight-mouth px-2 py-0.5 rounded-full">
                           Due {formatDate(req.resolutionDueBy)}
                         </span>
                       </div>
                       <p className="font-[var(--font-inter)] text-[12px] text-ink/85">
-                        {PRIVACY_REQUEST_TYPE_LABELS[req.requestType].title} · {req.fullName}
+                        {PRIVACY_REQUEST_TYPE_LABELS[req.requestType].title} ·{' '}
+                        {JURISDICTION_SPECS[req.jurisdiction].shortLabel}
                       </p>
                     </div>
                   ))}
