@@ -12,6 +12,7 @@ import {
   categoryPageCount,
   categoryPagePath,
 } from "../../src/lib/data/pagination.ts";
+import { SEO_COLLECTIONS } from "../../src/lib/seo/collections.ts";
 import { escapeXml } from "./security.ts";
 import type { WorkerCatalogMeta } from "./catalog.ts";
 
@@ -54,6 +55,7 @@ export function buildSitemapXml(
     const staticRoutes = [
       "/",
       "/explore",
+      "/collections",
       "/categories",
       "/learning",
       "/students",
@@ -69,6 +71,15 @@ export function buildSitemapXml(
       const lastmod = latestUpdate ? `<lastmod>${escapeXml(latestUpdate)}</lastmod>` : "";
       urls.push(`  <url><loc>${escapeXml(`${cleanSiteUrl}${route}`)}</loc>${lastmod}</url>`);
     }
+    for (const col of SEO_COLLECTIONS) {
+      const updated =
+        (col.parentCategory ? meta.categoryLastmod[col.parentCategory] : undefined) ??
+        latestUpdate;
+      const lastmod = updated ? `<lastmod>${escapeXml(updated)}</lastmod>` : "";
+      urls.push(
+        `  <url><loc>${escapeXml(`${cleanSiteUrl}/collections/${encodeURIComponent(col.slug)}`)}</loc>${lastmod}</url>`,
+      );
+    }
     for (const category of meta.categories) {
       if (!/^[a-z0-9-]+$/.test(category.slug)) continue;
       const updated = meta.categoryLastmod[category.slug] ?? latestUpdate;
@@ -82,11 +93,16 @@ export function buildSitemapXml(
         urls.push(`  <url><loc>${pageLoc}</loc>${lastmod}</url>`);
       }
     }
-    for (const o of cards) {
-      if (!/^[a-z0-9-]+$/.test(o.identity.slug)) continue;
-      const loc = escapeXml(`${cleanSiteUrl}/offer/${encodeURIComponent(o.identity.slug)}`);
+    // Offer URLs in Express `fullOffers` order (name-sorted), not the
+    // Worker's relevance-ranked card order — same set, byte-identical file.
+    const cardBySlug = new Map(cards.map((o) => [o.identity.slug, o]));
+    const orderedSlugs = meta.offerOrder ?? cards.map((o) => o.identity.slug);
+    for (const slug of orderedSlugs) {
+      if (!/^[a-z0-9-]+$/.test(slug)) continue;
+      const o = cardBySlug.get(slug);
+      const loc = escapeXml(`${cleanSiteUrl}/offer/${encodeURIComponent(slug)}`);
       const lastmod =
-        o.metadata?.updated_at && /^\d{4}-\d{2}-\d{2}$/.test(o.metadata.updated_at)
+        o?.metadata?.updated_at && /^\d{4}-\d{2}-\d{2}$/.test(o.metadata.updated_at)
           ? `<lastmod>${escapeXml(o.metadata.updated_at)}</lastmod>`
           : "";
       urls.push(`  <url><loc>${loc}</loc>${lastmod}</url>`);
@@ -123,6 +139,10 @@ export function buildLlmsTxt(origin: string, meta: WorkerCatalogMeta): string {
           meta.categoryCounts[c.slug as keyof typeof meta.categoryCounts] ?? 0
         } verified offers)`,
     );
+    const collectionLines = SEO_COLLECTIONS.map(
+      (col) =>
+        `- [${col.name}](${origin}/collections/${col.slug}): ${col.description}`,
+    );
     return [
       "# FreeStack",
       "",
@@ -131,6 +151,7 @@ export function buildLlmsTxt(origin: string, meta: WorkerCatalogMeta): string {
       "## Key Pages",
       `- [Home](${origin}/)`,
       `- [Explore All Resources](${origin}/explore)`,
+      `- [Curated Free Developer Collections](${origin}/collections)`,
       `- [All Categories](${origin}/categories)`,
       `- [Free Learning Hub](${origin}/learning)`,
       `- [Student Benefits & Packs](${origin}/students)`,
@@ -138,6 +159,9 @@ export function buildLlmsTxt(origin: string, meta: WorkerCatalogMeta): string {
       `- [Full Category & Subcategory Map](${origin}/llms-full.txt)`,
       `- [Machine-readable catalog](${origin}/.well-known/ai-catalog.json)`,
       `- [XML Sitemap](${origin}/sitemap.xml)`,
+      "",
+      "## Curated Free Collections",
+      ...collectionLines,
       "",
       "## Categories",
       ...categoryLines,
@@ -158,34 +182,57 @@ export function buildLlmsFullTxt(origin: string, meta: WorkerCatalogMeta): strin
         "",
       ].join("\n");
     });
+    const collectionLines = SEO_COLLECTIONS.map(
+      (col) =>
+        `- [${col.name}](${origin}/collections/${encodeURIComponent(col.slug)}): ${col.description}`,
+    );
     return [
       "# FreeStack",
       "",
-      `> A verified, account-free directory of ${meta.totalCatalog.toLocaleString("en-US")} free developer resources across ${meta.categories.length} categories.`,
+      `> A verified, account-free directory of ${meta.totalCatalog.toLocaleString("en-US")} free developer resources across ${meta.categories.length} categories and ${SEO_COLLECTIONS.length} curated free-tier collections.`,
       "",
       "## Key Pages",
       `- [Home](${origin}/)`,
       `- [Explore All Resources](${origin}/explore)`,
+      `- [Curated Free Collections](${origin}/collections)`,
       `- [All Categories](${origin}/categories)`,
       `- [About & Verification Policy](${origin}/about)`,
       `- [Machine-readable catalog](${origin}/.well-known/ai-catalog.json)`,
       `- [XML Sitemap](${origin}/sitemap.xml)`,
+      "",
+      "## Curated Free Collections",
+      ...collectionLines,
       "",
       ...sections,
     ].join("\n");
   });
 }
 
-export function buildAiCatalogJson(origin: string, meta: WorkerCatalogMeta): string {
+export function buildAiCatalogJson(
+  origin: string,
+  meta: WorkerCatalogMeta,
+  cards: Offer[],
+): string {
   return cached(`ai-catalog:${origin}`, () =>
     JSON.stringify({
       name: "FreeStack",
       description:
-        "Verified, account-free directory of free developer tools, AI models, MCP servers, APIs, cloud tiers, learning materials, and student packs.",
+        "Verified, account-free directory of free developer tools, AI models, MCP servers, public APIs, cloud tiers, learning materials, and student packs with clear payment card rules.",
       url: `${origin}/`,
       sitemap: `${origin}/sitemap.xml`,
       llms: `${origin}/llms.txt`,
-      counts: { offers: meta.totalCatalog, categories: meta.categories.length },
+      counts: {
+        offers: meta.totalCatalog,
+        categories: meta.categories.length,
+        collections: SEO_COLLECTIONS.length,
+      },
+      collections: SEO_COLLECTIONS.map((col) => ({
+        name: col.name,
+        slug: col.slug,
+        url: `${origin}/collections/${encodeURIComponent(col.slug)}`,
+        description: col.description,
+        offers: cards.filter((o) => col.matchesOffer(o)).length,
+      })),
       categories: meta.categories.map((c) => ({
         name: c.name,
         slug: c.slug,
@@ -198,26 +245,33 @@ export function buildAiCatalogJson(origin: string, meta: WorkerCatalogMeta): str
 }
 
 export function buildArdManifestJson(origin: string, meta: WorkerCatalogMeta): string {
-  return cached(`ard:${origin}`, () =>
-    JSON.stringify({
+  return cached(`ard:${origin}`, () => {
+    const originHost = new URL(origin).hostname;
+    return JSON.stringify({
       specVersion: "1.0",
       entries: [
         {
-          identifier: "urn:air:freestack.ai.studio:catalog",
+          identifier: `urn:air:${originHost}:catalog`,
           displayName: "FreeStack Free Developer Resource Catalog",
           type: "application/ai-catalog+json",
           url: `${origin}/.well-known/ai-catalog.json`,
-          description: `Machine-readable catalog of ${meta.totalCatalog.toLocaleString("en-US")} verified free developer resources across ${meta.categories.length} categories, including quota limits, payment card requirements, and official HTTPS documentation sources.`,
-          capabilities: ["CategoryBrowse", "OfferSearch", "PricingModelFilter", "PaymentCardRules"],
+          description: `Machine-readable catalog of ${meta.totalCatalog.toLocaleString("en-US")} verified free developer resources across ${meta.categories.length} categories and ${SEO_COLLECTIONS.length} curated collections, including quota limits, payment card requirements, and official HTTPS documentation sources.`,
+          capabilities: [
+            "CategoryBrowse",
+            "CuratedCollections",
+            "OfferSearch",
+            "PricingModelFilter",
+            "PaymentCardRules",
+          ],
           representativeQueries: [
-            "free AI model APIs that do not require a credit card",
-            "free MCP servers I can run locally",
-            "free cloud hosting tiers with no upfront payment",
-            "free developer tools and student packs",
-            "free coding courses and learning resources",
+            "free AI and LLM APIs that do not require a credit card",
+            "official and open-source MCP servers for Claude and Cursor",
+            "free public REST APIs with no API key and CORS enabled",
+            "always-free cloud hosting and PostgreSQL databases without credit card",
+            "free student developer tools without a .edu email",
           ],
         },
       ],
-    }),
-  );
+    });
+  });
 }

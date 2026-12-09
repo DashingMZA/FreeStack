@@ -41,6 +41,7 @@ import {
   categoryPagePath,
   parseCategoryPagePath,
 } from '../data/pagination.ts';
+import { SEO_COLLECTIONS, getSeoCollectionBySlug } from '../seo/collections.ts';
 
 export interface CreateAppOptions {
   rootDir?: string;
@@ -305,6 +306,7 @@ function buildSitemapXml(
   const staticRoutes = [
     '/',
     '/explore',
+    '/collections',
     '/categories',
     '/learning',
     '/students',
@@ -344,6 +346,14 @@ function buildSitemapXml(
   for (const route of staticRoutes) {
     const lastmod = latestUpdate ? `<lastmod>${escapeXml(latestUpdate)}</lastmod>` : '';
     urls.push(`  <url><loc>${escapeXml(`${cleanSiteUrl}${route}`)}</loc>${lastmod}</url>`);
+  }
+  for (const col of SEO_COLLECTIONS) {
+    const updated =
+      (col.parentCategory ? categoryLastmod.get(col.parentCategory) : undefined) ?? latestUpdate;
+    const lastmod = updated ? `<lastmod>${escapeXml(updated)}</lastmod>` : '';
+    urls.push(
+      `  <url><loc>${escapeXml(`${cleanSiteUrl}/collections/${encodeURIComponent(col.slug)}`)}</loc>${lastmod}</url>`
+    );
   }
   for (const { path, slug } of categoryRoutes) {
     const updated = categoryLastmod.get(slug) ?? latestUpdate;
@@ -385,7 +395,14 @@ export function createApp(options: CreateAppOptions) {
     isProd,
     strictSiteUrl
   );
-  const ALLOWED_PUBLIC_CUSTOM_HOSTS = new Set(['freestack.ai.studio', 'www.freestack.ai.studio']);
+  const ALLOWED_PUBLIC_CUSTOM_HOST_CANONICAL = new Map<string, string>([
+    ['freestack.ai.studio', 'https://freestack.ai.studio'],
+    ['www.freestack.ai.studio', 'https://freestack.ai.studio'],
+    ['freestack.io', 'https://freestack.io'],
+    ['www.freestack.io', 'https://freestack.io'],
+    ['freestack.dev', 'https://freestack.dev'],
+    ['www.freestack.dev', 'https://freestack.dev'],
+  ]);
   const resolveRequestSiteUrl = (req: Request): string => {
     if (!explicitSiteUrl) {
       const rawHost = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '')
@@ -393,8 +410,9 @@ export function createApp(options: CreateAppOptions) {
         .trim()
         .toLowerCase()
         .replace(/:\d+$/, '');
-      if (ALLOWED_PUBLIC_CUSTOM_HOSTS.has(rawHost)) {
-        return 'https://freestack.ai.studio';
+      const canonical = ALLOWED_PUBLIC_CUSTOM_HOST_CANONICAL.get(rawHost);
+      if (canonical) {
+        return canonical;
       }
     }
     return siteUrl;
@@ -478,6 +496,10 @@ export function createApp(options: CreateAppOptions) {
             catalogIndex.categoryCounts[c.slug] ?? 0
           } verified offers)`
       );
+      const collectionLines = SEO_COLLECTIONS.map(
+        (col) =>
+          `- [${col.name}](${origin}/collections/${col.slug}): ${col.description}`
+      );
       txt = [
         '# FreeStack',
         '',
@@ -486,6 +508,7 @@ export function createApp(options: CreateAppOptions) {
         '## Key Pages',
         `- [Home](${origin}/)`,
         `- [Explore All Resources](${origin}/explore)`,
+        `- [Curated Free Developer Collections](${origin}/collections)`,
         `- [All Categories](${origin}/categories)`,
         `- [Free Learning Hub](${origin}/learning)`,
         `- [Student Benefits & Packs](${origin}/students)`,
@@ -493,6 +516,9 @@ export function createApp(options: CreateAppOptions) {
         `- [Full Category & Subcategory Map](${origin}/llms-full.txt)`,
         `- [Machine-readable catalog](${origin}/.well-known/ai-catalog.json)`,
         `- [XML Sitemap](${origin}/sitemap.xml)`,
+        '',
+        '## Curated Free Collections',
+        ...collectionLines,
         '',
         '## Categories',
         ...categoryLines,
@@ -510,11 +536,22 @@ export function createApp(options: CreateAppOptions) {
       json = JSON.stringify({
         name: 'FreeStack',
         description:
-          'Verified, account-free directory of free developer tools, AI models, MCP servers, APIs, cloud tiers, learning materials, and student packs.',
+          'Verified, account-free directory of free developer tools, AI models, MCP servers, public APIs, cloud tiers, learning materials, and student packs with clear payment card rules.',
         url: `${origin}/`,
         sitemap: `${origin}/sitemap.xml`,
         llms: `${origin}/llms.txt`,
-        counts: { offers: offers.length, categories: categories.length },
+        counts: {
+          offers: offers.length,
+          categories: categories.length,
+          collections: SEO_COLLECTIONS.length,
+        },
+        collections: SEO_COLLECTIONS.map((col) => ({
+          name: col.name,
+          slug: col.slug,
+          url: `${origin}/collections/${encodeURIComponent(col.slug)}`,
+          description: col.description,
+          offers: catalogIndex.fullOffers.filter((o) => col.matchesOffer(o)).length,
+        })),
         categories: categories.map((c) => ({
           name: c.name,
           slug: c.slug,
@@ -538,22 +575,29 @@ export function createApp(options: CreateAppOptions) {
   const getArdManifestJson = (origin: string): string => {
     let json = cachedArdByOrigin.get(origin);
     if (!json) {
+      const originHost = new URL(origin).hostname;
       json = JSON.stringify({
         specVersion: '1.0',
         entries: [
           {
-            identifier: 'urn:air:freestack.ai.studio:catalog',
+            identifier: `urn:air:${originHost}:catalog`,
             displayName: 'FreeStack Free Developer Resource Catalog',
             type: 'application/ai-catalog+json',
             url: `${origin}/.well-known/ai-catalog.json`,
-            description: `Machine-readable catalog of ${offers.length.toLocaleString('en-US')} verified free developer resources across ${categories.length} categories, including quota limits, payment card requirements, and official HTTPS documentation sources.`,
-            capabilities: ['CategoryBrowse', 'OfferSearch', 'PricingModelFilter', 'PaymentCardRules'],
+            description: `Machine-readable catalog of ${offers.length.toLocaleString('en-US')} verified free developer resources across ${categories.length} categories and ${SEO_COLLECTIONS.length} curated collections, including quota limits, payment card requirements, and official HTTPS documentation sources.`,
+            capabilities: [
+              'CategoryBrowse',
+              'CuratedCollections',
+              'OfferSearch',
+              'PricingModelFilter',
+              'PaymentCardRules',
+            ],
             representativeQueries: [
-              'free AI model APIs that do not require a credit card',
-              'free MCP servers I can run locally',
-              'free cloud hosting tiers with no upfront payment',
-              'free developer tools and student packs',
-              'free coding courses and learning resources',
+              'free AI and LLM APIs that do not require a credit card',
+              'official and open-source MCP servers for Claude and Cursor',
+              'free public REST APIs with no API key and CORS enabled',
+              'always-free cloud hosting and PostgreSQL databases without credit card',
+              'free student developer tools without a .edu email',
             ],
           },
         ],
@@ -567,6 +611,10 @@ export function createApp(options: CreateAppOptions) {
   const getLlmsFullTxt = (origin: string): string => {
     let txt = cachedLlmsFullByOrigin.get(origin);
     if (!txt) {
+      const collectionLines = SEO_COLLECTIONS.map(
+        (col) =>
+          `- [${col.name}](${origin}/collections/${encodeURIComponent(col.slug)}): ${col.description}`
+      );
       const sections = categories.map((c) => {
         const subNames = c.subcategories.slice(0, 25).map((s) => s.name).join(', ');
         return [
@@ -580,15 +628,19 @@ export function createApp(options: CreateAppOptions) {
       txt = [
         '# FreeStack',
         '',
-        `> A verified, account-free directory of ${offers.length.toLocaleString('en-US')} free developer resources across ${categories.length} categories.`,
+        `> A verified, account-free directory of ${offers.length.toLocaleString('en-US')} free developer resources across ${categories.length} categories and ${SEO_COLLECTIONS.length} curated free-tier collections.`,
         '',
         '## Key Pages',
         `- [Home](${origin}/)`,
         `- [Explore All Resources](${origin}/explore)`,
+        `- [Curated Free Collections](${origin}/collections)`,
         `- [All Categories](${origin}/categories)`,
         `- [About & Verification Policy](${origin}/about)`,
         `- [Machine-readable catalog](${origin}/.well-known/ai-catalog.json)`,
         `- [XML Sitemap](${origin}/sitemap.xml)`,
+        '',
+        '## Curated Free Collections',
+        ...collectionLines,
         '',
         ...sections,
       ].join('\n');
@@ -1466,6 +1518,17 @@ export function createApp(options: CreateAppOptions) {
             offset: (Math.max(1, categoryLocation.page) - 1) * LIST_PAGE_SIZE,
           });
           if (window) pageOffers = window.items;
+        } else if (pathname.startsWith('/collections/')) {
+          const colSlug = pathname.slice('/collections/'.length).replace(/\/+$/, '');
+          const col = getSeoCollectionBySlug(colSlug);
+          if (col) {
+            const window = runOffersListQuery(catalogIndex, {
+              queryString: col.apiQueryString,
+              limit: 24,
+              offset: 0,
+            });
+            if (window) pageOffers = window.items;
+          }
         }
       }
 

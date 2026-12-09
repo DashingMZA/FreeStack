@@ -115,15 +115,27 @@ for (const category of categories) {
 // official source" errors). Embedding the full `validationErrors` array would
 // bloat meta.json by ~1 MB, so the Worker ships only the count; the Express
 // endpoint keeps the full array. See CLOUDFLARE.md.
-const qualityReport = generateDataQualityReport(index.fullOffers, categories);
+// NOTE: validate the RAW loaded offers, exactly like Express does
+// (`server.ts` passes `loadOffersFromDisk` output to `createApp`). The
+// index's `fullOffers` have `logo_url` resolved to relative `/logos/...`
+// paths, and `validateOffer` requires an HTTPS logo URL when one is set —
+// passing them here failed every offer (7881 errors) even though the
+// catalog itself is valid.
+const qualityReport = generateDataQualityReport(offers, categories);
 const { validationErrors, ...qualityReportWithoutErrors } = qualityReport;
 const qualityReportForWorker = {
   ...qualityReportWithoutErrors,
   validationErrorCount: validationErrors.length,
 };
 
+// Sitemap order: Express iterates `fullOffers` (name-sorted load order),
+// while the Worker card pool is relevance-ranked. Precompute the exact
+// slug order here so `/sitemap.xml` is byte-identical, not just the same set.
+const offerOrder = index.fullOffers.map((o) => o.identity.slug);
+
 const meta = {
   generatedAt: new Date().toISOString(),
+  offerOrder,
   offers: index.fullOffers.length,
   categoryCount: categories.length,
   totalCatalog: index.fullOffers.length,

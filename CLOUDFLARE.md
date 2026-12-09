@@ -121,19 +121,26 @@ Honest list — nothing here is silently faked:
    JSON-LD and inlined route bootstrap are identical, so crawlers still get
    title/meta/canonical and the first client render still has its data without
    a network round trip.
-3. **Facets: the Worker returns them, Express currently does not.**
-   `GET /api/offers?facets=1` on the Worker returns `categoryCounts`,
-   `pricingCounts`, `totalCatalog`, `categorySummary`, `learningSummary` /
-   `studentsSummary` as the client expects. On Express the parsed
-   `includeFacets` flag is never passed into `catalogIndex.query()`, so the
-   live Express API omits `facets` entirely. The Worker is a superset here,
-   not a regression. One caveat: a `categorySummary` for a non-`all`
-   subcategory falls back to that category's `all` summary (precomputed at
-   build time).
+3. **Facets now match Express.** Upstream (commit `1433e4f`) moved
+   `includeFacets` into the parsed query options, so Express now returns
+   `facets` when `?facets=1` is requested — the old Worker-only superset
+   behaviour is gone. One remaining caveat: a `categorySummary` for a
+   non-`all` subcategory falls back to that category's `all` summary
+   (precomputed at build time).
 4. **`quality-report` carries a count, not the error list.** Express returns
    the full `validationErrors` array. The Worker returns
-   `validationErrorCount` instead — the array is ~1 MB at this commit (see
-   "Repo health" below) and does not belong in a per-isolate asset.
+   `validationErrorCount` instead — the array was ~1 MB when the catalog
+   failed validation, and does not belong in a per-isolate asset. At this
+   commit the count is 0 on both.
+5. **List-item projection differs from Express by design.** Express
+   `/api/offers` items (and `related` items on offer detail) are the
+   truncated card projection: 140-char description, at most 1 free limit,
+   tag-filtered `tags`, `conditions: null`, plus a `_card` metadata block.
+   The Worker serves the restored cards it searches on (full description,
+   all free limits, full tags, full conditions, no `_card`) so its search
+   matches Express exactly. Totals, item order and slugs are identical;
+   only the per-item payload fields differ. The full `offer` object on
+   `/api/offers/:slug` is byte-identical.
 5. **Rate limiting is a per-isolate backstop.** The Worker keeps the same
    limits as Express (600/min global, 1,200/min offers API, 60/min `/go/`)
    in memory per isolate, keyed on `CF-Connecting-IP`. Isolates do not share
@@ -154,32 +161,42 @@ in-memory Express limits as the real enforcement.)
 | Outbound redirect abuse | URI Path starts with `/go/` | Rate limit: 60 req / 1 min per IP |
 | General abuse | All traffic | Rate limit: 600 req / 1 min per IP |
 
-## Parity (verified 2026-12-09, local `wrangler dev` vs Express dev server)
+## Parity (verified 2026-12-09, local `wrangler dev` vs Express server, after
+upstream sync `1433e4f` + `26d1c4c`)
 
-Same catalog (7,881 offers, 11 categories), same totals and item order for:
-default list, `category=ai-ml`, `q=cloudflare` (55/55),
+Same catalog (7,881 offers, 11 categories), same totals, item order and
+slugs for: default list, `category=ai-ml`, `q=cloudflare` (55/55),
 `q=free postgres` (601/601), `category=mcp&scope=local` (2,671),
 `category=mcp&lang=python` (1,505), `card=not_required` (7,848),
 `learningOnly=1` (119), `sort=name_asc`, `pricing=open_source` (5,092),
 `status=verified` (5,528), `category=ai-ml&modality=text-image` (26),
-`category=ai-ml&ctx=1m` (24), `fields=full`, slug batch, pagination offsets,
-offer detail (full offer byte-identical, same 3 related), quality-report
-counts, sitemap (8,060 URLs both). Error paths verified: `limit=101` → 400,
-unknown category → 400, unknown slug → 404, unknown `/api/*` → 404,
-polluted query (`q[a]=1`) → 400, `/data/*` and `/server.ts` → 404,
-`POST /api/reports` → 503, `GET /api/reports` → 404, `/go/:slug` → 302 to the
-offer's official URL, bad `/go` target → 400.
+`category=ai-ml&ctx=1m` (24), `fields=full`, `facets=1`, `tag=no-api-key`
+and `tag=cors-enabled`, slug batch, pagination offsets, offer detail (full
+offer byte-identical, same 3 related slugs), quality-report
+(`schemaValid: true`, 0 errors), sitemap (8,073 URLs, byte-identical),
+robots/llms/llms-full/ai-catalog/ard (byte-identical after origin
+normalisation), SPA titles/canonical/JSON-LD/bootstrap for `/`,
+`/explore`, `/category/mcp`, `/category/mcp/page/2`, `/offer/:slug`,
+`/collections`, `/collections/:slug` (all 12 collections) and 404 routes.
+Error bodies verified byte-identical (zod v4 issue shapes): `limit=101`,
+`limit=abc`, `limit=0`, `card=conditional`, `student=true`,
+`sort=verified`, unknown key, multi-error, `q` too long, bad `tag`,
+bad `pricing`, bad `slugs`, duplicate `q`, free-form `scope` — all 400;
+unknown slug → 404, unknown `/api/*` → 404, polluted query (`q[a]=1`) →
+400, `/data/*` and `/server.ts` → 404, `POST /api/reports` → 503,
+`GET /api/reports` → 404, `/go/:slug` → 302 to the offer's official URL,
+bad `/go` target → 400. The upstream sync also ported the new strict
+query validation (new `tag` param, enum-only scope/lang/os/modality/ctx,
+sort aliases removed), the curated collections pages, and the new
+home/explore/category/offer titles, descriptions and FAQ JSON-LD.
 
-## Repo health (pre-existing, not caused by this change)
+## Repo health
 
-- `npm run validate:data` **fails on `main`** (exit 1, thousands of
-  "Verified record must cite at least one provider-official evidence source"
-  errors). `generateDataQualityReport` reports `schemaValid: false`.
-- `npm test`: 9 test failures on `main`, all in data-quality / SEO tests that
-  assert on the catalog itself (duplicate offer names, identical titles,
-  zero schema errors, `validateSourceRegistry`). Verified identical on
-  pristine `main` (stashed the Worker change, re-ran, same failure set) — the
-  Worker change touches no data files and no `src/` files.
+- `npm run validate:data` **passes** on the merged tree (exit 0) — the
+  upstream MCP catalog refresh fixed the thousands of verified-source
+  errors that failed on pre-sync `main`.
+- `npm test`: **116 pass, 0 fail** (was 9 failures pre-sync, all fixed by
+  the upstream data + SEO changes).
 - `npm run lint` (`tsc --noEmit`) passes with the Worker code included.
-- `wrangler deploy --dry-run` passes: Worker bundle 134.90 KiB / 38.43 KiB
-  gzip, 1,449 asset files.
+- `wrangler deploy --dry-run` passes: Worker bundle 176.81 KiB / 48.80 KiB
+  gzip, 1,451 asset files.

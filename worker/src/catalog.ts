@@ -41,6 +41,8 @@ export interface QualityReport {
 
 export interface WorkerCatalogMeta {
   generatedAt: string;
+  /** Offer slugs in Express `fullOffers` (name-sorted) order, for `/sitemap.xml`. */
+  offerOrder: string[];
   offers: number;
   categoryCount: number;
   totalCatalog: number;

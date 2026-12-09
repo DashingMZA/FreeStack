@@ -3,6 +3,7 @@ import { useRouter, type NavigateOptions } from './lib/router/useRouter';
 import { getBackNavigationMeta } from './lib/router/navigationHistory';
 import { getCategoryBySlug, getOfferBySlug } from './lib/data/resources';
 import { parseCategoryPagePath } from './lib/data/pagination';
+import { getSeoCollectionBySlug } from './lib/seo/collections';
 import { isLikelyNetworkOrLoadMessage } from './lib/errors/errorClassification';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { SiteFooter } from './components/layout/SiteFooter';
@@ -81,6 +82,12 @@ const DesignSystemPage = lazyWithRetry(() =>
 );
 const LegalCenterPage = lazyWithRetry(() =>
   import('./pages/LegalCenterPage').then((m) => ({ default: m.LegalCenterPage }))
+);
+const CollectionsIndexPage = lazyWithRetry(() =>
+  import('./pages/CollectionsIndexPage').then((m) => ({ default: m.CollectionsIndexPage }))
+);
+const CollectionDetailPage = lazyWithRetry(() =>
+  import('./pages/CollectionDetailPage').then((m) => ({ default: m.CollectionDetailPage }))
 );
 
 /**
@@ -207,10 +214,15 @@ export default function App() {
       return;
     }
 
-    let title = 'FreeStack — Free Developer Tools, AI Models, MCP & APIs';
-    if (pathname === '/explore') title = 'Explore Free Developer Tools, AI & APIs — FreeStack';
-    else if (pathname === '/search') title = 'Search Free Developer Resources — FreeStack';
-    else if (pathname === '/categories') title = 'All 11 Free Developer Tool Categories — FreeStack';
+    let title = 'FreeStack — 7,800+ Free Dev Tools, AI, MCP & APIs';
+    if (pathname === '/explore') title = 'Explore 7,800+ Free Dev Tools, AI & APIs | FreeStack';
+    else if (pathname === '/collections') title = 'Curated Free Developer Stacks & Guides | FreeStack';
+    else if (pathname.startsWith('/collections/')) {
+      const colSlug = pathname.replace('/collections/', '').replace(/\/$/, '');
+      const col = getSeoCollectionBySlug(colSlug);
+      title = col ? col.title : 'Page Not Found (404) — FreeStack';
+    } else if (pathname === '/search') title = 'Search Free Developer Resources — FreeStack';
+    else if (pathname === '/categories') title = 'All 11 Free Developer Tool Categories | FreeStack';
     else if (pathname.startsWith('/category/')) {
       const categoryLocation = parseCategoryPagePath(pathname);
       const catName = categoryLocation ? getCategoryBySlug(categoryLocation.slug)?.name : undefined;
@@ -226,8 +238,8 @@ export default function App() {
       const slug = pathname.replace('/offer/', '').replace(/\/$/, '');
       const offerName = getOfferBySlug(slug)?.identity.name;
       title = offerName ? `${offerName} Free Limits | FreeStack` : 'Resource Details — FreeStack';
-    } else if (pathname === '/learning') title = 'Free Coding Courses, Books & Roadmaps — FreeStack';
-    else if (pathname === '/students') title = 'Free Student Developer Packs & Credits — FreeStack';
+    } else if (pathname === '/learning') title = 'Free Coding Courses, Books & Roadmaps | FreeStack';
+    else if (pathname === '/students') title = 'Free Student Dev Packs & Cloud Credits | FreeStack';
     else if (pathname === '/saved') title = 'Saved Free Developer Stack — FreeStack';
     else if (pathname === '/about') title = 'About FreeStack & Verification Policy — FreeStack';
     else if (pathname === '/privacy') title = 'Privacy Policy (GDPR, CCPA & DPDP) — FreeStack';
@@ -287,6 +299,21 @@ export default function App() {
     }
     if (pathname === '/search') {
       return <ExplorePage searchParams={params} onNavigate={handleNavigate} mode="search" />;
+    }
+    if (pathname === '/collections') {
+      return <CollectionsIndexPage onNavigate={handleNavigate} onBack={handleBack} />;
+    }
+    if (pathname.startsWith('/collections/')) {
+      const colSlug = pathname.replace('/collections/', '').replace(/\/$/, '');
+      return (
+        <CollectionDetailPage
+          key={colSlug}
+          slug={colSlug}
+          onNavigate={handleNavigate}
+          onBack={handleBack}
+          previousPath={previousPath}
+        />
+      );
     }
     if (pathname === '/categories') {
       return <CategoriesPage searchParams={params} onNavigate={handleNavigate} />;

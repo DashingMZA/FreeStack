@@ -10,6 +10,28 @@ import {
   categoryPagePath,
   parseCategoryPagePath,
 } from '../data/pagination.ts';
+import {
+  HOME_FAQ_ITEMS,
+  SEO_COLLECTIONS,
+  buildCategoryFaqItems,
+  buildOfferFaqItems,
+  getSeoCollectionBySlug,
+  type SeoFaqItem,
+} from '../seo/collections.ts';
+
+function toFaqPageNode(faqs: readonly SeoFaqItem[]): Record<string, unknown> {
+  return {
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer,
+      },
+    })),
+  };
+}
 
 export interface RouteMetaResult {
   status: 200 | 404;
@@ -26,14 +48,19 @@ export interface RouteMetaResult {
 
 const STATIC_ROUTES: Record<string, { title: string; description: string; noindex?: boolean }> = {
   '/': {
-    title: 'FreeStack — Free Developer Tools, AI Models, MCP & APIs',
+    title: 'FreeStack — 7,800+ Free Dev Tools, AI, MCP & APIs',
     description:
-      'Discover 7,800+ free AI models, MCP servers, APIs, cloud tiers, courses, and student packs with clear limits and payment card rules.',
+      'Discover 7,800+ free AI APIs, MCP servers, public APIs, cloud tiers, and databases with no credit card required, clear limits, and official docs.',
   },
   '/explore': {
-    title: 'Explore Free Developer Tools, AI & APIs — FreeStack',
+    title: 'Explore 7,800+ Free Dev Tools, AI & APIs | FreeStack',
     description:
-      'Filter and compare 7,800+ free AI models, MCP servers, APIs, cloud hosting, databases, and dev tools by card rules and pricing model.',
+      'Filter 7,800+ free AI APIs, MCP servers, public APIs, cloud tiers, and databases by no-credit-card rules, pricing model, and verified limits.',
+  },
+  '/collections': {
+    title: 'Curated Free Developer Stacks & Guides | FreeStack',
+    description:
+      'Browse 12 curated free developer collections: no-credit-card tools, no-API-key APIs, CORS APIs, free LLM APIs, official MCP servers, and databases.',
   },
   '/search': {
     title: 'Search Free Developer Resources — FreeStack',
@@ -42,19 +69,19 @@ const STATIC_ROUTES: Record<string, { title: string; description: string; noinde
     noindex: true,
   },
   '/categories': {
-    title: 'All 11 Free Developer Tool Categories — FreeStack',
+    title: 'All 11 Free Developer Tool Categories | FreeStack',
     description:
-      'Browse all 11 verified categories in FreeStack, from AI models, MCP servers, and APIs to cloud hosting, databases, security, and student packs.',
+      'Browse all 11 free developer categories on FreeStack: AI models, MCP servers, public APIs, cloud hosting, databases, security, and student packs.',
   },
   '/learning': {
-    title: 'Free Coding Courses, Books & Roadmaps — FreeStack',
+    title: 'Free Coding Courses, Books & Roadmaps | FreeStack',
     description:
-      'Curated free computer science lectures, interactive web curriculums, technical e-books, interview practice, and roadmaps with zero paywalls.',
+      'Curated free computer science courses, interactive tutorials, technical books, interview practice, and developer roadmaps with zero paywalls.',
   },
   '/students': {
-    title: 'Free Student Developer Packs & Credits — FreeStack',
+    title: 'Free Student Dev Packs & Cloud Credits | FreeStack',
     description:
-      'Verified free cloud credits, pro IDEs, design tools, domains, and AI plans for students, clearly labeled by Student ID and .edu requirements.',
+      'Verified free cloud credits, pro IDEs, domains, and AI tools for students, clearly labeled by Student ID, .edu email, and open eligibility.',
   },
   '/saved': {
     title: 'Saved Free Developer Stack — FreeStack',
@@ -205,6 +232,7 @@ export function resolveRouteMeta(
                   '@type': 'WebSite',
                   name: 'FreeStack',
                   url: `${cleanSiteUrl}/`,
+                  inLanguage: 'en',
                   description: spec.description,
                 },
                 {
@@ -212,25 +240,107 @@ export function resolveRouteMeta(
                   name: 'FreeStack',
                   url: `${cleanSiteUrl}/`,
                   logo: `${cleanSiteUrl}/og-image.png`,
+                  sameAs: ['https://github.com/aniketkolse/FreeStack'],
                 },
+                toFaqPageNode(HOME_FAQ_ITEMS),
               ],
             }
-          : normalizedPath === '/about'
+          : normalizedPath === '/collections'
             ? {
                 '@context': 'https://schema.org',
-                '@type': 'WebPage',
-                name: spec.title,
-                url: `${cleanSiteUrl}/about`,
-                dateModified: EDITORIAL_POLICY.lastReviewed,
-                author: {
-                  '@type': 'Person',
-                  name: EDITORIAL_POLICY.editor.name,
-                  url: EDITORIAL_POLICY.editor.profileUrl,
-                },
-                about: { '@type': 'Organization', name: 'FreeStack' },
+                '@graph': [
+                  {
+                    '@type': 'CollectionPage',
+                    name: 'Curated Free Developer Collections — FreeStack',
+                    description: spec.description,
+                    url: `${cleanSiteUrl}/collections`,
+                    numberOfItems: SEO_COLLECTIONS.length,
+                  },
+                  {
+                    '@type': 'ItemList',
+                    name: 'Curated Free Developer Stacks',
+                    itemListElement: SEO_COLLECTIONS.map((col, idx) => ({
+                      '@type': 'ListItem',
+                      position: idx + 1,
+                      name: col.name,
+                      url: `${cleanSiteUrl}/collections/${col.slug}`,
+                    })),
+                  },
+                  {
+                    '@type': 'BreadcrumbList',
+                    itemListElement: [
+                      { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanSiteUrl}/` },
+                      {
+                        '@type': 'ListItem',
+                        position: 2,
+                        name: 'Curated Collections',
+                        item: `${cleanSiteUrl}/collections`,
+                      },
+                    ],
+                  },
+                ],
               }
-            : null,
+            : normalizedPath === '/about'
+              ? {
+                  '@context': 'https://schema.org',
+                  '@type': 'WebPage',
+                  name: spec.title,
+                  url: `${cleanSiteUrl}/about`,
+                  dateModified: EDITORIAL_POLICY.lastReviewed,
+                  author: {
+                    '@type': 'Person',
+                    name: EDITORIAL_POLICY.editor.name,
+                    url: EDITORIAL_POLICY.editor.profileUrl,
+                  },
+                  about: { '@type': 'Organization', name: 'FreeStack' },
+                }
+              : null,
     };
+  }
+
+  if (normalizedPath.startsWith('/collections/')) {
+    const slug = normalizedPath.slice('/collections/'.length);
+    const col = getSeoCollectionBySlug(slug);
+    if (col) {
+      const canonicalUrl = `${cleanSiteUrl}/collections/${encodeURIComponent(col.slug)}`;
+      const itemCount = offers ? offers.filter((o) => col.matchesOffer(o)).length : 0;
+      const breadcrumb: Array<Record<string, unknown>> = [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanSiteUrl}/` },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: 'Curated Collections',
+          item: `${cleanSiteUrl}/collections`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: col.name,
+          item: canonicalUrl,
+        },
+      ];
+      return {
+        status: 200,
+        title: col.title,
+        description: col.description,
+        canonicalUrl,
+        robots: hasQueryParams ? 'noindex, follow' : 'index, follow',
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'CollectionPage',
+              name: col.heroHeading,
+              description: col.description,
+              url: canonicalUrl,
+              ...(itemCount > 0 ? { numberOfItems: itemCount } : {}),
+            },
+            { '@type': 'BreadcrumbList', itemListElement: breadcrumb },
+            toFaqPageNode(col.faqs),
+          ],
+        },
+      };
+    }
   }
 
   const categoryLocation = parseCategoryPagePath(normalizedPath);
@@ -280,6 +390,25 @@ export function resolveRouteMeta(
             item: canonicalUrl,
           });
         }
+        const catNoCardCount =
+          offers?.filter(
+            (o) =>
+              o.classification.category === cat.slug &&
+              o.access.requirements.card_required === 'not_required'
+          ).length ?? 0;
+        const graphNodes: Array<Record<string, unknown>> = [
+          {
+            '@type': 'CollectionPage',
+            name: page <= 1 ? `${cat.name} — FreeStack` : `${cat.name} — Page ${page} — FreeStack`,
+            description,
+            url: canonicalUrl,
+            numberOfItems: itemCount,
+          },
+          { '@type': 'BreadcrumbList', itemListElement: breadcrumb },
+        ];
+        if (page <= 1 && itemCount > 0) {
+          graphNodes.push(toFaqPageNode(buildCategoryFaqItems(cat, itemCount, catNoCardCount)));
+        }
         return {
           status: 200,
           title,
@@ -292,16 +421,7 @@ export function resolveRouteMeta(
             : {}),
           jsonLd: {
             '@context': 'https://schema.org',
-            '@graph': [
-              {
-                '@type': 'CollectionPage',
-                name: page <= 1 ? `${cat.name} — FreeStack` : `${cat.name} — Page ${page} — FreeStack`,
-                description,
-                url: canonicalUrl,
-                numberOfItems: itemCount,
-              },
-              { '@type': 'BreadcrumbList', itemListElement: breadcrumb },
-            ],
+            '@graph': graphNodes,
           },
         };
       }
@@ -321,9 +441,13 @@ export function resolveRouteMeta(
           ? candidateDate
           : undefined;
         const rawDesc = offer.description.trim();
+        const cardHint =
+          offer.access.requirements.card_required === 'not_required'
+            ? 'No credit card required. '
+            : '';
         const enrichedDesc =
-          rawDesc.length < 75
-            ? `${rawDesc.replace(/\.$/, '')}. Compare verified free limits, payment card rules, and official docs on FreeStack.`
+          rawDesc.length < 85
+            ? `${rawDesc.replace(/\.$/, '')}. ${cardHint}Compare verified free limits, card rules, and official docs on FreeStack.`
             : rawDesc;
         const description = clampText(enrichedDesc, 156);
         return {
@@ -377,6 +501,7 @@ export function resolveRouteMeta(
                   },
                 ],
               },
+              toFaqPageNode(buildOfferFaqItems(offer, offerCategory)),
             ],
           },
         };

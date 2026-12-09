@@ -20,6 +20,8 @@ import {
 import { LIST_PAGE_SIZE, categoryPageCount, categoryPagePath } from '../lib/data/pagination';
 import type { CategoryFacetSummary } from '../lib/server/offerCatalogIndex';
 import { getBackNavigationMeta } from '../lib/router/navigationHistory';
+import { prefetchRouteWithData } from '../lib/router/routePrefetch';
+import { getCollectionsForCategory } from '../lib/seo/collections';
 import {
   findPrimaryTypeForSubcategory,
   hasMacroTypeGroups,
@@ -1105,6 +1107,56 @@ export function CategoryDetailPage({
           )}
         </div>
       </div>
+
+      {/* Curated SEO Guides for this Category */}
+      {(() => {
+        const catCollections = getCollectionsForCategory(category.slug);
+        if (catCollections.length === 0) return null;
+        return (
+          <section className="bg-daylight rounded-[16px] sm:rounded-[24px] p-3.5 sm:p-6 flex flex-col gap-2.5 sm:gap-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-[var(--font-wallop)] font-extrabold text-[16.5px] sm:text-[22px] leading-[1.15] text-midnight-mouth">
+                Curated {category.shortName} guides
+              </h2>
+              <a
+                href="/collections"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('/collections');
+                }}
+                onMouseEnter={() => prefetchRouteWithData('/collections')}
+                className="font-[var(--font-wallop)] font-semibold text-[12px] sm:text-[13.5px] text-midnight-mouth hover:underline underline-offset-4"
+              >
+                All curated collections →
+              </a>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
+              {catCollections.map((col) => {
+                const href = `/collections/${col.slug}`;
+                return (
+                  <a
+                    key={col.slug}
+                    href={href}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate(href);
+                    }}
+                    onMouseEnter={() => prefetchRouteWithData(href)}
+                    className="bg-paper rounded-[12px] sm:rounded-[16px] p-3 sm:p-4 flex flex-col gap-1 border border-midnight-mouth/8 hover:border-midnight-mouth/25 transition-colors"
+                  >
+                    <span className="font-[var(--font-wallop)] font-bold text-[13.5px] sm:text-[15px] text-midnight-mouth">
+                      {col.name}
+                    </span>
+                    <span className="font-[var(--font-inter)] text-[11.5px] sm:text-[12.5px] text-ink/75 leading-[1.4] line-clamp-2">
+                      {col.heroSummary}
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Related Categories */}
       <section className="flex flex-col gap-2.5 sm:gap-4 pt-2 sm:pt-3">

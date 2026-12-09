@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import type {
+  CategorySlug,
+  LearningDifficulty,
+  LearningFormat,
   PricingModel,
   RequirementState,
   ResourceType,
@@ -8,11 +11,9 @@ import type {
   VerificationStatus,
 } from '../../types/resource.ts';
 import type { AiModalityId } from '../ai/aiModelMetadata.ts';
-import type { LearningDifficulty, LearningFormat } from '../../types/resource.ts';
 import type { OfferQueryOptions, OfferQueryResult } from './offerCatalogIndex.ts';
-import { stripControlChars } from './securityUtils.ts';
 
-export const VALID_CATEGORY_SLUGS = [
+const CATEGORY_SLUGS: readonly [CategorySlug, ...CategorySlug[]] = [
   'ai-ml',
   'mcp',
   'cloud-hosting',
@@ -24,9 +25,9 @@ export const VALID_CATEGORY_SLUGS = [
   'design-creative',
   'security-networking',
   'productivity-collaboration',
-] as const;
+];
 
-export const VALID_PRICING_VALUES = new Set<PricingModel>([
+const PRICING_MODELS: readonly [PricingModel, ...PricingModel[]] = [
   'completely_free',
   'free_tier',
   'free_credits',
@@ -35,9 +36,11 @@ export const VALID_PRICING_VALUES = new Set<PricingModel>([
   'free_learning_material',
   'free_trial',
   'freemium',
-]);
+];
 
-export const VALID_RESOURCE_TYPES = new Set<ResourceType>([
+const PRICING_MODEL_SET = new Set<string>(PRICING_MODELS);
+
+const RESOURCE_TYPES: readonly [ResourceType, ...ResourceType[]] = [
   'software',
   'ai_model',
   'mcp_server',
@@ -53,300 +56,267 @@ export const VALID_RESOURCE_TYPES = new Set<ResourceType>([
   'student_benefit',
   'practice',
   'other',
-]);
+];
 
-export const offersQuerySchema = z
+const RESOURCE_TYPE_SET = new Set<string>(RESOURCE_TYPES);
+
+const VERIFICATION_STATUSES: readonly [VerificationStatus, ...VerificationStatus[]] = [
+  'verified',
+  'needs_review',
+  'expired',
+  'unavailable',
+  'unverified',
+];
+
+const REQUIREMENT_STATES: readonly [RequirementState, ...RequirementState[]] = [
+  'required',
+  'not_required',
+  'unknown',
+];
+
+const STUDENT_ACCESS_STATES: readonly [StudentAccessState, ...StudentAccessState[]] = [
+  'eligible',
+  'exclusive',
+  'not_eligible',
+  'unknown',
+];
+
+const LEARNING_FORMATS: readonly [LearningFormat, ...LearningFormat[]] = [
+  'course',
+  'book',
+  'documentation',
+  'tutorial',
+  'roadmap',
+  'video',
+  'practice',
+  'challenge',
+  'other',
+];
+
+const LEARNING_DIFFICULTIES: readonly [LearningDifficulty, ...LearningDifficulty[]] = [
+  'beginner',
+  'intermediate',
+  'advanced',
+  'all_levels',
+  'unknown',
+];
+
+const SORT_OPTIONS: readonly [SortOption, ...SortOption[]] = [
+  'relevance',
+  'use_case',
+  'context_desc',
+  'recently_added',
+  'recently_verified',
+  'name_asc',
+];
+
+const AI_MODALITIES: readonly [AiModalityId, ...AiModalityId[]] = [
+  'text',
+  'text-image',
+  'image',
+  'code',
+  'audio',
+  'embedding',
+  'gateway',
+];
+
+const SLUG_RE = /^[a-z0-9-]{1,120}$/;
+
+const booleanFlagSchema = z.enum(['0', '1', 'true', 'false']);
+
+const offersQuerySchema = z
   .object({
-    q: z
+    q: z.string().max(120).optional(),
+    category: z.enum(['all', ...CATEGORY_SLUGS]).optional(),
+    type: z.string().max(64).optional(),
+    typeGroup: z.string().max(64).optional(),
+    resourceType: z.enum(['all', ...RESOURCE_TYPES]).optional(),
+    subcategory: z.string().max(100).optional(),
+    subtype: z.string().max(100).optional(),
+    tag: z
       .string()
-      .max(160)
-      .transform((v) => stripControlChars(v).trim())
+      .trim()
+      .regex(/^[a-zA-Z0-9:_ -]{1,64}$/, 'Invalid tag filter value')
       .optional(),
-    category: z.enum([...VALID_CATEGORY_SLUGS, 'all'] as const).optional(),
-    type: z
+    card: z.enum(['all', ...REQUIREMENT_STATES]).optional(),
+    pricing: z
       .string()
-      .max(80)
-      .transform((v) => stripControlChars(v).trim())
+      .max(240)
+      .refine(
+        (val) => {
+          if (!val.trim()) return true;
+          const parts = val
+            .split(',')
+            .map((p) => p.trim())
+            .filter(Boolean);
+          return parts.length <= 10 && parts.every((p) => PRICING_MODEL_SET.has(p));
+        },
+        { message: 'Invalid pricing filter value' }
+      )
       .optional(),
-    typeGroup: z
-      .string()
-      .max(80)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    resourceType: z
-      .string()
-      .max(80)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    subcategory: z
-      .string()
-      .max(120)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    subtype: z
-      .string()
-      .max(100)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    card: z.enum(['not_required', 'required', 'conditional', 'unknown', 'all']).optional(),
-    pricing: z.string().max(240).optional(),
-    student: z
-      .enum(['true', 'false', '1', '0', 'all', 'eligible', 'exclusive', 'not_eligible', 'unknown'])
-      .optional(),
+    student: z.enum(['all', '1', ...STUDENT_ACCESS_STATES]).optional(),
     verify: z.enum(['all', 'exclusive', 'eligible', 'required', 'not_required']).optional(),
-    status: z
-      .enum(['all', 'verified', 'needs_review', 'expired', 'unavailable', 'unverified'])
-      .optional(),
-    region: z
-      .string()
-      .max(80)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    official: z.enum(['1', '0', 'true', 'false', 'all']).optional(),
-    scope: z
-      .string()
-      .max(40)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
+    status: z.enum(['all', ...VERIFICATION_STATUSES]).optional(),
+    region: z.string().max(64).optional(),
+    official: booleanFlagSchema.optional(),
+    scope: z.enum(['all', 'local', 'cloud', 'embedded']).optional(),
     lang: z
-      .string()
-      .max(40)
-      .transform((v) => stripControlChars(v).trim())
+      .enum(['all', 'typescript', 'python', 'go', 'rust', 'java', 'csharp', 'cpp', 'ruby'])
       .optional(),
-    os: z
-      .string()
-      .max(40)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    modality: z
-      .string()
-      .max(40)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    ctx: z
-      .string()
-      .max(40)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    format: z
-      .string()
-      .max(40)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    difficulty: z
-      .string()
-      .max(40)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    topic: z
-      .string()
-      .max(100)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    language: z
-      .string()
-      .max(60)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    learningOnly: z.enum(['1', '0', 'true', 'false']).optional(),
+    os: z.enum(['all', 'macos', 'windows', 'linux']).optional(),
+    modality: z.enum(['all', ...AI_MODALITIES]).optional(),
+    ctx: z.enum(['all', '1m', '256k', '128k', '32k']).optional(),
+    format: z.enum(['all', ...LEARNING_FORMATS]).optional(),
+    difficulty: z.enum(['all', ...LEARNING_DIFFICULTIES]).optional(),
+    topic: z.string().max(80).optional(),
+    language: z.string().max(64).optional(),
+    learningOnly: booleanFlagSchema.optional(),
     slugs: z
       .string()
-      .max(4096)
-      .transform((v) => stripControlChars(v).trim())
+      .max(6000)
+      .refine(
+        (val) => {
+          if (!val.trim()) return true;
+          const parts = val
+            .split(',')
+            .map((p) => p.trim())
+            .filter(Boolean);
+          return parts.length <= 100 && parts.every((s) => SLUG_RE.test(s));
+        },
+        { message: 'Invalid slugs list' }
+      )
       .optional(),
-    fields: z.enum(['card', 'full']).optional(),
-    facets: z.enum(['1', '0', 'true', 'false']).optional(),
-    sort: z
-      .enum([
-        'relevance',
-        'use_case',
-        'context_desc',
-        'recently_added',
-        'recently_verified',
-        'name_asc',
-        'verified',
-        'newest',
-        'alphabetical',
-      ])
-      .optional(),
+    sort: z.enum(SORT_OPTIONS).optional(),
     limit: z
       .string()
-      .regex(/^\d+$/)
+      .regex(/^\d{1,4}$/, 'limit must be an integer')
       .transform((v) => Number.parseInt(v, 10))
-      .refine((n) => n >= 1 && n <= 100, { message: 'limit must be between 1 and 100' })
+      .refine((n) => n >= 1 && n <= 100, 'limit must be between 1 and 100')
       .optional(),
     offset: z
       .string()
-      .regex(/^\d+$/)
+      .regex(/^\d{1,6}$/, 'offset must be a non-negative integer')
       .transform((v) => Number.parseInt(v, 10))
-      .refine((n) => n >= 0 && n <= 20000, { message: 'offset must be between 0 and 20000' })
+      .refine((n) => n >= 0 && n <= 20000, 'offset must be between 0 and 20000')
       .optional(),
+    fields: z.enum(['card', 'full']).optional(),
+    facets: booleanFlagSchema.optional(),
   })
   .strict();
 
-export type OffersQueryParseResult =
-  | { ok: true; options: OfferQueryOptions; includeFacets: boolean }
-  | { ok: false; error: string; issues?: Array<{ path: string; message: string }> };
+export type ParseOffersQueryResult =
+  | { ok: true; options: OfferQueryOptions }
+  | { ok: false; error: string; issues?: z.ZodIssue[] };
+
+function isTruthyFlag(val: string | undefined): boolean {
+  return val === '1' || val === 'true';
+}
 
 /**
- * Single source of truth for turning raw `/api/offers` query params into typed
- * `OfferQueryOptions`. Shared by the HTTP handler and by the server-side route
- * bootstrap so both produce byte-identical payloads.
+ * Strictly validates and normalizes raw `/api/offers` query parameters.
+ * Rejects duplicate/polluted array parameters, unknown keys, and out-of-range limits.
  */
-export function parseOffersQuery(raw: Record<string, unknown>): OffersQueryParseResult {
-  const parsed = offersQuerySchema.safeParse(raw);
+export function parseOffersQuery(rawQuery: Record<string, unknown>): ParseOffersQueryResult {
+  const flatQuery: Record<string, string> = {};
+
+  for (const [key, value] of Object.entries(rawQuery ?? {})) {
+    if (value === undefined) continue;
+    if (Array.isArray(value) || typeof value !== 'string') {
+      return {
+        ok: false,
+        error: 'Duplicate or non-scalar query parameters are not allowed',
+      };
+    }
+    flatQuery[key] = value;
+  }
+
+  const parsed = offersQuerySchema.safeParse(flatQuery);
   if (!parsed.success) {
     return {
       ok: false,
       error: 'Invalid query parameters',
-      issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+      issues: parsed.error.issues,
     };
   }
 
-  const {
-    q,
-    category,
-    type,
-    typeGroup,
-    resourceType,
-    subcategory,
-    subtype,
-    card,
-    pricing,
-    student,
-    verify,
-    status,
-    region,
-    official,
-    scope,
-    lang,
-    os,
-    modality,
-    ctx,
-    format,
-    difficulty,
-    topic,
-    language,
-    learningOnly,
-    slugs,
-    fields = 'card',
-    facets,
-    sort,
-    limit = 24,
-    offset = 0,
-  } = parsed.data;
+  const data = parsed.data;
 
-  let pricingModels: PricingModel[] = [];
-  if (pricing) {
-    const split = pricing.split(',').map((s) => s.trim()).filter(Boolean);
-    for (const item of split) {
-      if (!VALID_PRICING_VALUES.has(item as PricingModel)) {
-        return { ok: false, error: `Invalid pricing model filter: ${item}` };
-      }
-      pricingModels.push(item as PricingModel);
-    }
-  }
-
-  let resolvedResourceType: ResourceType | 'all' = 'all';
-  let resolvedTypeGroup = typeGroup ?? 'all';
-  if (resourceType && resourceType !== 'all') {
-    if (VALID_RESOURCE_TYPES.has(resourceType as ResourceType)) {
-      resolvedResourceType = resourceType as ResourceType;
-    } else {
-      return { ok: false, error: `Invalid resourceType filter: ${resourceType}` };
-    }
-  } else if (type && type !== 'all') {
-    if (VALID_RESOURCE_TYPES.has(type as ResourceType) && (!category || category === 'all')) {
-      resolvedResourceType = type as ResourceType;
-    } else {
-      resolvedTypeGroup = type;
-    }
-  }
-
-  let sortBy: SortOption | undefined;
-  if (sort === 'verified' || sort === 'recently_verified') sortBy = 'recently_verified';
-  else if (sort === 'newest' || sort === 'recently_added') sortBy = 'recently_added';
-  else if (sort === 'alphabetical' || sort === 'name_asc') sortBy = 'name_asc';
-  else if (sort === 'use_case' || sort === 'context_desc' || sort === 'relevance') sortBy = sort;
-
-  const normalizedCard: RequirementState | 'all' =
-    card === 'not_required' || card === 'required' || card === 'unknown' ? card : 'all';
-
-  let normalizedStudent: StudentAccessState | 'all' | '1' = 'all';
-  if (student === 'true') normalizedStudent = 'exclusive';
-  else if (student === '1') normalizedStudent = '1';
-  else if (
-    student === 'eligible' ||
-    student === 'exclusive' ||
-    student === 'not_eligible' ||
-    student === 'unknown'
-  ) {
-    normalizedStudent = student;
-  }
-
-  const slugList = slugs
-    ? slugs
+  const pricing = data.pricing
+    ? (data.pricing
         .split(',')
-        .map((s) => s.trim())
-        .filter((s) => /^[a-z0-9-]{1,120}$/.test(s))
-        .slice(0, 100)
+        .map((p) => p.trim())
+        .filter(Boolean) as PricingModel[])
     : undefined;
 
-  return {
-    ok: true,
-    includeFacets: facets === '1' || facets === 'true',
-    options: {
-      q: q ?? '',
-      category: category ?? 'all',
-      type: resolvedTypeGroup,
-      typeGroup: resolvedTypeGroup,
-      resourceType: resolvedResourceType,
-      subcategory: subcategory ?? 'all',
-      subtype: subtype ?? 'all',
-      card: normalizedCard,
-      pricing: pricingModels,
-      student: normalizedStudent,
-      verify: verify ?? 'all',
-      status: (status as VerificationStatus | 'all') ?? 'all',
-      region: region ?? 'all',
-      official: official === '1' || official === 'true',
-      scope: scope ?? 'all',
-      lang: lang ?? 'all',
-      os: os ?? 'all',
-      modality: (modality as AiModalityId | 'all') ?? 'all',
-      ctx: ctx ?? 'all',
-      format: (format as LearningFormat | 'all') ?? 'all',
-      difficulty: (difficulty as LearningDifficulty | 'all') ?? 'all',
-      topic: topic ?? 'all',
-      language: language ?? 'all',
-      learningOnly: learningOnly === '1' || learningOnly === 'true',
-      slugs: slugList,
-      sort: sortBy,
-      limit,
-      offset,
-      fields,
-    },
+  const slugs = data.slugs
+    ? data.slugs
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : undefined;
+
+  let resourceType: ResourceType | 'all' | undefined = data.resourceType;
+  let typeVal: string | undefined = data.type;
+  if (!resourceType && data.type && (data.type === 'all' || RESOURCE_TYPE_SET.has(data.type))) {
+    resourceType = data.type as ResourceType | 'all';
+    typeVal = undefined;
+  }
+
+  const options: OfferQueryOptions = {
+    ...(data.q !== undefined ? { q: data.q } : {}),
+    ...(data.category !== undefined ? { category: data.category } : {}),
+    ...(typeVal !== undefined ? { type: typeVal } : {}),
+    ...(data.typeGroup !== undefined ? { typeGroup: data.typeGroup } : {}),
+    ...(resourceType !== undefined ? { resourceType } : {}),
+    ...(data.subcategory !== undefined ? { subcategory: data.subcategory } : {}),
+    ...(data.subtype !== undefined ? { subtype: data.subtype } : {}),
+    ...(data.tag !== undefined ? { tag: data.tag } : {}),
+    ...(data.card !== undefined ? { card: data.card } : {}),
+    ...(pricing && pricing.length > 0 ? { pricing } : {}),
+    ...(data.student !== undefined ? { student: data.student } : {}),
+    ...(data.verify !== undefined ? { verify: data.verify } : {}),
+    ...(data.status !== undefined ? { status: data.status } : {}),
+    ...(data.region !== undefined ? { region: data.region } : {}),
+    ...(data.official !== undefined ? { official: isTruthyFlag(data.official) } : {}),
+    ...(data.scope !== undefined ? { scope: data.scope } : {}),
+    ...(data.lang !== undefined ? { lang: data.lang } : {}),
+    ...(data.os !== undefined ? { os: data.os } : {}),
+    ...(data.modality !== undefined ? { modality: data.modality } : {}),
+    ...(data.ctx !== undefined ? { ctx: data.ctx } : {}),
+    ...(data.format !== undefined ? { format: data.format } : {}),
+    ...(data.difficulty !== undefined ? { difficulty: data.difficulty } : {}),
+    ...(data.topic !== undefined ? { topic: data.topic } : {}),
+    ...(data.language !== undefined ? { language: data.language } : {}),
+    ...(data.learningOnly !== undefined ? { learningOnly: isTruthyFlag(data.learningOnly) } : {}),
+    ...(slugs && slugs.length > 0 ? { slugs } : {}),
+    ...(data.sort !== undefined ? { sort: data.sort } : {}),
+    limit: data.limit ?? 24,
+    offset: data.offset ?? 0,
+    fields: data.fields ?? 'card',
+    includeFacets: isTruthyFlag(data.facets),
   };
+
+  return { ok: true, options };
 }
 
-/** Shape returned by `/api/offers`; identical to the client-side `OffersApiResponse`. */
 export interface OffersApiPayload {
   count: number;
   total: number;
   limit: number;
   offset: number;
-  hasMore: boolean;
   items: OfferQueryResult['items'];
   facets?: OfferQueryResult['facets'];
 }
 
+/**
+ * Formats an OfferCatalogIndex query result into the public `/api/offers` JSON payload.
+ */
 export function toOffersApiPayload(result: OfferQueryResult): OffersApiPayload {
   return {
     count: result.count,
     total: result.total,
     limit: result.limit,
     offset: result.offset,
-    hasMore: result.offset + result.count < result.total,
     items: result.items,
     ...(result.facets ? { facets: result.facets } : {}),
   };

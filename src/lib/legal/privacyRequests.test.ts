@@ -120,4 +120,33 @@ test('privacyRequests (India DPDP Act, US CCPA/CPRA, EU GDPR & Global compliance
     assert.equal('fullName' in parsed[0], false);
     assert.deepEqual(parseMinimizedReceipts('{not-json'), []);
   });
+
+  await t.test('generates a valid PDF 1.4 portability report with local storage keys and saved bookmarks', async () => {
+    const { buildPrivacyExportPdfBytes } = await import('./privacyPdfExport');
+    const bytes = buildPrivacyExportPdfBytes({
+      exportedAtIso: '2026-12-09T14:30:00.000Z',
+      selectedJurisdictionLabel: JURISDICTION_SPECS.india.name,
+      browserGpcDetected: true,
+      localKeys: [
+        {
+          key: 'freestack-saved-offers-v1',
+          storage: 'localStorage',
+          present: true,
+          valuePreview: '2 entries',
+          purpose: 'Stores bookmarked offer slugs locally.',
+        },
+      ],
+      savedOfferSlugs: ['cloudflare-workers', 'supabase-free-tier'],
+    });
+
+    assert.ok(bytes instanceof Uint8Array);
+    const text = new TextDecoder('latin1').decode(bytes);
+    assert.ok(text.startsWith('%PDF-1.4\n'), 'PDF must start with %PDF-1.4 header');
+    assert.ok(text.includes('xref\n'), 'PDF must contain an xref table');
+    assert.ok(text.trimEnd().endsWith('%%EOF'), 'PDF must end with %%EOF marker');
+    assert.ok(text.includes('freestack-saved-offers-v1'));
+    assert.ok(text.includes('cloudflare-workers'));
+    assert.ok(text.includes('Opt-Out Enforced'));
+  });
 });
+

@@ -90,6 +90,7 @@ export interface OfferQueryOptions {
   resourceType?: ResourceType | 'all';
   subcategory?: string;
   subtype?: string;
+  tag?: string;
   card?: RequirementState | 'all';
   pricing?: PricingModel[];
   student?: StudentAccessState | 'all' | '1';
@@ -709,6 +710,11 @@ export class OfferCatalogIndex {
       if (!usesMacro && opts.subtype && opts.subtype !== 'all') {
         filtered = filtered.filter((o) => o.classification.tags.includes(opts.subtype!));
       }
+    }
+
+    if (opts.tag && opts.tag !== 'all') {
+      const targetTag = opts.tag;
+      filtered = filtered.filter((o) => o.classification.tags.includes(targetTag));
     }
 
     if (opts.student === '1') {

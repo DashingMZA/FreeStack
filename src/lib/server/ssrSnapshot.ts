@@ -8,6 +8,28 @@ import {
   categoryPagePath,
   parseCategoryPagePath,
 } from '../data/pagination.ts';
+import {
+  HOME_FAQ_ITEMS,
+  SEO_COLLECTIONS,
+  buildCategoryFaqItems,
+  buildOfferFaqItems,
+  getCollectionsForCategory,
+  getMatchingCollectionsForOffer,
+  getSeoCollectionBySlug,
+  type SeoCollectionDefinition,
+  type SeoFaqItem,
+} from '../seo/collections.ts';
+
+function renderFaqSection(heading: string, faqs: readonly SeoFaqItem[]): string {
+  if (faqs.length === 0) return '';
+  const items = faqs
+    .map(
+      (f) =>
+        `<dt>${escapeHtmlText(f.question)}</dt><dd>${escapeHtmlText(f.answer)}</dd>`
+    )
+    .join('');
+  return `<section><h2>${escapeHtmlText(heading)}</h2><dl>${items}</dl></section>`;
+}
 
 export interface SsrSnapshotContext {
   pathname: string;
@@ -27,6 +49,7 @@ function renderNavLinks(categories: Category[]): string {
   const primary = [
     { href: '/', label: 'Home' },
     { href: '/explore', label: 'Explore Free Directory' },
+    { href: '/collections', label: 'Curated Free Stacks' },
     { href: '/categories', label: 'All Categories' },
     { href: '/learning', label: 'Free Learning Hub' },
     { href: '/students', label: 'Student Benefits' },
@@ -50,7 +73,7 @@ function renderNavLinks(categories: Category[]): string {
 }
 
 function renderFooter(): string {
-  return `<footer><p>FreeStack is an independent, open-source directory (AGPL-3.0) cataloging verified free developer tools, AI models, MCP servers, public APIs, cloud tiers, learning materials, and student packs with transparent quotas, payment card requirements, and official source links.</p><nav aria-label="Footer Links"><a href="/explore">Explore All Resources</a> <a href="/categories">Browse Categories</a> <a href="/learning">Learning Hub</a> <a href="/students">Student Benefits</a> <a href="/about">Trust &amp; Verification Policy</a> <a href="/privacy">Privacy Policy</a> <a href="/privacy-requests">Privacy Requests</a> <a href="/terms">Terms of Service</a></nav></footer>`;
+  return `<footer><p>FreeStack is an independent, open-source directory (AGPL-3.0) cataloging verified free developer tools, AI models, MCP servers, public APIs, cloud tiers, learning materials, and student packs with transparent quotas, payment card requirements, and official source links.</p><nav aria-label="Footer Links"><a href="/explore">Explore All Resources</a> <a href="/collections">Curated Free Stacks</a> <a href="/collections/no-credit-card">No-Card Tools</a> <a href="/collections/free-llm-apis">Free LLM APIs</a> <a href="/collections/no-api-key-apis">No-API-Key APIs</a> <a href="/collections/official-mcp-servers">Official MCP Servers</a> <a href="/categories">Browse Categories</a> <a href="/learning">Learning Hub</a> <a href="/students">Student Benefits</a> <a href="/about">Trust &amp; Verification Policy</a> <a href="/privacy">Privacy Policy</a> <a href="/privacy-requests">Privacy Requests</a> <a href="/terms">Terms of Service</a></nav></footer>`;
 }
 
 function renderOfferSummaryList(items: Offer[]): string {
@@ -133,16 +156,23 @@ function renderHomeSnapshot(ctx: SsrSnapshotContext): string {
     .filter((o) => o.metadata.featured && o.classification.category !== 'learning')
     .slice(0, 8);
 
+  const collectionLinksHtml = SEO_COLLECTIONS.map(
+    (col) =>
+      `<li><a href="/collections/${encodeURIComponent(col.slug)}">${escapeHtmlText(col.name)}</a> — ${escapeHtmlText(col.description)}</li>`
+  ).join('');
+
   return [
     `<main>`,
     `<h1>Find more. Spend less. Build anything.</h1>`,
     `<p>FreeStack is a verified, login-free directory of ${totalCount} free developer resources across ${categories.length} stack categories. Discover free AI models, Model Context Protocol (MCP) servers, public REST and GraphQL APIs, frontend and design tools, cloud hosting credits, serverless databases, developer tooling, security utilities, productivity apps, open computer science courses, and student developer packs—every single listing backed by cited official documentation, real free-tier quotas, and clear payment card rules.</p>`,
-    `<p><strong>Catalog Freshness:</strong> Updated continuously and last audited November 2026 directly from official HTTPS pricing pages and developer documentation.</p>`,
+    `<p><strong>Catalog Freshness:</strong> Updated continuously and audited directly from official HTTPS pricing pages and developer documentation.</p>`,
     `<section><h2>Popular Categories</h2><p>Browse verified free developer tools, infrastructure limits, and learning resources organized by technology stack so you can assemble a complete production workflow for zero dollars.</p><ul>${categoryItems}</ul></section>`,
+    `<section><h2>Curated Free Developer Collections</h2><p>Jump straight to high-demand developer stacks filtered by payment card rules, no-API-key public APIs, browser CORS support, official MCP servers, and always-free cloud infrastructure.</p><ul>${collectionLinksHtml}</ul></section>`,
     `<section><h2>Learning Highlights</h2><p>Build software engineering fundamentals without paywalls using full university lecture series, interactive web development curriculums, developer roadmaps, and open-access technical books.</p>${renderOfferSummaryList(learningHighlights)}</section>`,
     `<section><h2>Recently Verified &amp; Featured Resources</h2><p>Each resource listed on FreeStack is checked against official provider pricing pages and developer documentation so you know upfront whether a credit card is required, which usage quotas reset monthly or daily, and whether free access is permanent, open source, or time-limited.</p>${renderOfferSummaryList(featuredTools)}</section>`,
+    renderFaqSection('Frequently Asked Questions About FreeStack', HOME_FAQ_ITEMS),
     `<section><h2>Trust Signals &amp; Verification Methodology</h2><ul><li><strong>Primary Official Documentation:</strong> Every verified listing links directly to official HTTPS pricing or documentation pages with timestamped verification dates.</li><li><strong>No Fake Permanent Freebies:</strong> Temporary trials and expiring credits are clearly separated from permanently free developer tiers and open-source licenses.</li><li><strong>Explicit Card &amp; Student Rules:</strong> Unknown card requirements remain labeled unknown rather than guessed, and academic .edu rules are highlighted upfront.</li><li><strong>Zero Login &amp; Open Source (AGPL-3.0):</strong> Local-first bookmarks stay in your browser with no account required. Read our <a href="/about">Trust &amp; Verification Policy</a> and <a href="/privacy">Privacy Policy</a>.</li></ul></section>`,
-    `<section><h2>Next Steps to Build Your $0 Stack</h2><p>Ready to assemble a production stack or study track? <a href="/explore">Explore all ${totalCount} verified free resources</a>, <a href="/categories">compare all ${categories.length} developer categories</a>, <a href="/learning">start a free computer science course</a>, or <a href="/students">check eligible student developer packs</a>.</p></section>`,
+    `<section><h2>Next Steps to Build Your $0 Stack</h2><p>Ready to assemble a production stack or study track? <a href="/explore">Explore all ${totalCount} verified free resources</a>, <a href="/collections">browse all curated free collections</a>, <a href="/categories">compare all ${categories.length} developer categories</a>, <a href="/learning">start a free computer science course</a>, or <a href="/students">check eligible student developer packs</a>.</p></section>`,
     `</main>`,
   ].join('');
 }
@@ -191,11 +221,24 @@ function renderCategorySnapshot(
   totalPages: number
 ): string {
   const catOffers = ctx.offers.filter((o) => o.classification.category === cat.slug);
+  const noCardCount = catOffers.filter(
+    (o) => o.access.requirements.card_required === 'not_required'
+  ).length;
   const topOffers = pageOffers.slice(0, LIST_PAGE_SIZE);
   const subcatList = cat.subcategories
     .slice(0, 12)
     .map((s) => escapeHtmlText(s.name))
     .join(', ');
+  const catCollections = getCollectionsForCategory(cat.slug);
+  const catCollectionsHtml =
+    catCollections.length > 0
+      ? `<section><h2>Curated ${escapeHtmlText(cat.name)} Guides</h2><ul>${catCollections
+          .map(
+            (c) =>
+              `<li><a href="/collections/${encodeURIComponent(c.slug)}">${escapeHtmlText(c.name)}</a> — ${escapeHtmlText(c.description)}</li>`
+          )
+          .join('')}</ul></section>`
+      : '';
 
   return [
     `<main>`,
@@ -206,7 +249,12 @@ function renderCategorySnapshot(
     subcatList
       ? `<section><h2>Covered Subcategories</h2><p>Browse free offerings across ${subcatList}. Every listing documents real usage quotas, regional availability, and verification status directly from official provider documentation.</p></section>`
       : '',
+    catCollectionsHtml,
     `<section><h2>Top Verified ${escapeHtmlText(cat.name)} Offers</h2>${renderOfferSummaryList(topOffers)}${renderCategoryPaginationNav(cat, 1, totalPages)}</section>`,
+    renderFaqSection(
+      `${cat.name} Free-Tier Questions`,
+      buildCategoryFaqItems(cat, catOffers.length, noCardCount)
+    ),
     `<section><h2>Compare Limits Without Hidden Trials</h2><p>FreeStack distinguishes permanently free developer tiers and open-source tools from temporary trials and promotional credits. Use the filters on this page to narrow down no-card options, open-source alternatives, and student-eligible perks across the entire ${escapeHtmlText(cat.name)} catalog.</p></section>`,
     `</main>`,
   ].join('');
@@ -312,6 +360,17 @@ function renderOfferSnapshot(offer: Offer, ctx: SsrSnapshotContext): string {
     ? ` (last verified ${escapeHtmlText(offer.verification.last_verified_at)})`
     : '';
 
+  const matchingCollections = getMatchingCollectionsForOffer(offer, 4);
+  const collectionLinksHtml =
+    matchingCollections.length > 0
+      ? `<section><h2>Featured In Curated Free Collections</h2><ul>${matchingCollections
+          .map(
+            (c) =>
+              `<li><a href="/collections/${encodeURIComponent(c.slug)}">${escapeHtmlText(c.name)}</a></li>`
+          )
+          .join('')}</ul></section>`
+      : '';
+
   return [
     `<main>`,
     `<h1>${escapeHtmlText(offer.identity.name)}</h1>`,
@@ -329,11 +388,68 @@ function renderOfferSnapshot(offer: Offer, ctx: SsrSnapshotContext): string {
     }<p>Official website: <a href="${officialHref}" rel="noopener noreferrer">${escapeHtmlText(
       offer.identity.provider
     )}</a>.</p></section>`,
+    renderFaqSection(`Common Questions About ${offer.identity.name}`, buildOfferFaqItems(offer, cat)),
+    collectionLinksHtml,
     renderEvidenceSection(offer),
     related.length > 0
       ? `<section><h2>Related Free ${escapeHtmlText(cat?.name ?? 'Developer')} Alternatives</h2><p>Compare similar verified free tools, APIs, and tiers in the same category on FreeStack to find the best quota and card-free option for your stack.</p>${renderOfferSummaryList(related)}</section>`
       : '',
     renderCatalogRing(offer, ctx),
+    `</main>`,
+  ].join('');
+}
+
+function renderCollectionsIndexSnapshot(ctx: SsrSnapshotContext): string {
+  const totalCount = ctx.offers.length.toLocaleString('en-US');
+  const cardsHtml = SEO_COLLECTIONS.map((col) => {
+    const matchCount = ctx.offers.filter((o) => col.matchesOffer(o)).length;
+    return `<li><h2><a href="/collections/${encodeURIComponent(col.slug)}">${escapeHtmlText(col.name)} (${matchCount.toLocaleString('en-US')} resources)</a></h2><p>${escapeHtmlText(col.heroSummary)} ${escapeHtmlText(col.editorialIntro)}</p></li>`;
+  }).join('');
+
+  return [
+    `<main>`,
+    `<h1>Curated Free Developer Stacks &amp; Resource Guides</h1>`,
+    `<p>Explore ${SEO_COLLECTIONS.length} focused, indexable developer collections built on top of FreeStack's ${totalCount} verified free tools, AI APIs, Model Context Protocol (MCP) servers, public REST APIs, cloud tiers, databases, and student benefits. Every collection highlights transparent usage quotas, payment card rules, and direct links to official provider documentation.</p>`,
+    `<section><h2>All Curated Free Collections</h2><ul>${cardsHtml}</ul></section>`,
+    `<section><h2>Why Use Curated Collections?</h2><p>Developers rarely search by broad category alone—they search for specific constraints like free tools without a credit card, public APIs with no API key, CORS-enabled browser APIs, official MCP servers for Claude and Cursor, or always-free databases. These curated guides surface the highest-signal tools for each requirement immediately.</p></section>`,
+    `</main>`,
+  ].join('');
+}
+
+function renderCollectionDetailSnapshot(
+  col: SeoCollectionDefinition,
+  ctx: SsrSnapshotContext
+): string {
+  const allMatching = ctx.offers.filter((o) => col.matchesOffer(o));
+  const listedOffers =
+    ctx.pageOffers && ctx.pageOffers.length > 0 ? ctx.pageOffers : allMatching.slice(0, 24);
+  const parentCat = col.parentCategory ? ctx.categoryBySlug.get(col.parentCategory) : undefined;
+  const relatedCols = col.relatedSlugs
+    .map((slug) => getSeoCollectionBySlug(slug))
+    .filter((c): c is SeoCollectionDefinition => Boolean(c));
+
+  const relatedColsHtml =
+    relatedCols.length > 0
+      ? `<section><h2>Related Curated Free Collections</h2><ul>${relatedCols
+          .map(
+            (c) =>
+              `<li><a href="/collections/${encodeURIComponent(c.slug)}">${escapeHtmlText(c.name)}</a> — ${escapeHtmlText(c.description)}</li>`
+          )
+          .join('')}</ul></section>`
+      : '';
+
+  return [
+    `<main>`,
+    `<h1>${escapeHtmlText(col.heroHeading)}</h1>`,
+    `<p>${escapeHtmlText(col.heroSummary)} Currently indexing ${allMatching.length.toLocaleString('en-US')} matching free resources on FreeStack.</p>`,
+    `<section><h2>Why This Stack Matters</h2><p>${escapeHtmlText(col.editorialIntro)}</p>${
+      parentCat
+        ? `<p>Browse the complete parent directory in <a href="/category/${encodeURIComponent(parentCat.slug)}">${escapeHtmlText(parentCat.name)}</a> or view <a href="/collections">all curated FreeStack collections</a>.</p>`
+        : `<p>View <a href="/collections">all curated FreeStack collections</a> or <a href="/explore">explore the full catalog</a>.</p>`
+    }</section>`,
+    `<section><h2>Top Matching Free Resources (${allMatching.length.toLocaleString('en-US')} total)</h2>${renderOfferSummaryList(listedOffers)}</section>`,
+    renderFaqSection(`Frequently Asked Questions — ${col.name}`, col.faqs),
+    relatedColsHtml,
     `</main>`,
   ].join('');
 }
@@ -394,7 +510,7 @@ function renderStaticRouteSnapshot(normalizedPath: string, ctx: SsrSnapshotConte
   }
 
   if (normalizedPath === '/privacy-requests') {
-    return `<main><h1>Privacy Requests &amp; Local Data Controls</h1><p>FreeStack operates without user accounts, cloud profile syncing, or behavioral tracking cookies, which means your saved tool bookmarks and directory preferences reside directly inside your own web browser. This self-service privacy portal lets you exercise your data access, portability, and deletion rights immediately without waiting for manual ticket review or identity verification emails.</p><section><h2>Inspect, Export &amp; Erase Local State</h2><p>From this page you can inspect every local storage key created by FreeStack, review the exact list of bookmarked developer tools and saved filter preferences stored on your device, export a complete JSON archive of your saved free developer stack for portability or backup across browsers, or permanently erase all locally stored bookmarks and preferences from your browser in a single step.</p></section><section><h2>Regulatory Alignment (GDPR, CCPA &amp; India DPDP)</h2><p>Our local-first architecture supports data minimization, purpose limitation, storage limitation, and transparent user control across global privacy frameworks including the European Union General Data Protection Regulation (GDPR), California Consumer Privacy Act (CCPA and CPRA), and the India Digital Personal Data Protection Act (DPDP). Because FreeStack never collects passwords, payment details, or cross-site tracking identifiers, clearing local browser storage removes all client-side state immediately. Review our full <a href="/privacy">Privacy Policy</a>, <a href="/about">Verification Policy</a>, and <a href="/terms">Terms of Service</a> for complete details on how FreeStack handles operational security and outbound third-party provider links.</p></section></main>`;
+    return `<main><h1>Privacy Requests &amp; Local Data Controls</h1><p>FreeStack operates without user accounts, cloud profile syncing, or behavioral tracking cookies, which means your saved tool bookmarks and directory preferences reside directly inside your own web browser. This self-service privacy portal lets you exercise your data access, portability, and deletion rights immediately without waiting for manual ticket review or identity verification emails.</p><section><h2>Inspect, Export &amp; Erase Local State</h2><p>From this page you can inspect every local storage key created by FreeStack, review the exact list of bookmarked developer tools stored on your device, export a portable PDF report of your saved free developer stack for portability or backup, or permanently erase all locally stored bookmarks and preferences from your browser in a single step.</p></section><section><h2>Regulatory Alignment (GDPR, CCPA &amp; India DPDP)</h2><p>Our local-first architecture supports data minimization, purpose limitation, storage limitation, and transparent user control across global privacy frameworks including the European Union General Data Protection Regulation (GDPR), California Consumer Privacy Act (CCPA and CPRA), and the India Digital Personal Data Protection Act (DPDP). Because FreeStack never collects passwords, payment details, or cross-site tracking identifiers, clearing local browser storage removes all client-side state immediately. Review our full <a href="/privacy">Privacy Policy</a>, <a href="/about">Verification Policy</a>, and <a href="/terms">Terms of Service</a> for complete details on how FreeStack handles operational security and outbound third-party provider links.</p></section></main>`;
   }
 
   if (normalizedPath === '/terms') {
@@ -419,13 +535,20 @@ function renderStaticRouteSnapshot(normalizedPath: string, ctx: SsrSnapshotConte
 export function buildHomeSsrAsideHtml(ctx: { categories: Category[]; offers: Offer[] }): string {
   const { categories, offers } = ctx;
   const totalCount = offers.length.toLocaleString('en-US');
+  const collectionLinks = SEO_COLLECTIONS.map(
+    (col) =>
+      `<li><a href="/collections/${encodeURIComponent(col.slug)}">${escapeHtmlText(col.name)}</a> — ${escapeHtmlText(col.description)}</li>`
+  ).join('');
 
   return [
     `<aside data-freestack-ssr="true" data-freestack-ssr-context="true" class="fs-ssr-only" aria-label="Catalog verification summary">`,
     `<img src="/favicon.svg" alt="FreeStack verified free developer directory logo" width="32" height="32" />`,
     `<h2>About FreeStack Catalog (${totalCount} Verified Free Resources)</h2>`,
     `<p>FreeStack is a verified, login-free directory of ${totalCount} free developer resources across ${categories.length} stack categories, backed by cited official HTTPS pricing pages, real free-tier quotas, and clear payment card rules.</p>`,
-    `<p><strong>Catalog Freshness:</strong> Updated continuously and last audited November 2026 directly from official HTTPS pricing pages and developer documentation.</p>`,
+    `<p><strong>Catalog Freshness:</strong> Updated continuously directly from official HTTPS pricing pages and developer documentation.</p>`,
+    `<h2>Curated Free Developer Collections</h2>`,
+    `<ul>${collectionLinks}</ul>`,
+    renderFaqSection('Frequently Asked Questions About FreeStack', HOME_FAQ_ITEMS),
     `<h2>Trust Signals &amp; Verification Methodology</h2>`,
     `<ul>`,
     `<li><strong>Primary Official Documentation:</strong> Every verified listing links directly to official HTTPS pricing or documentation pages with timestamped verification dates.</li>`,
@@ -434,7 +557,7 @@ export function buildHomeSsrAsideHtml(ctx: { categories: Category[]; offers: Off
     `<li><strong>Zero Login &amp; Open Source (AGPL-3.0):</strong> Local-first bookmarks stay in your browser with no account required. Read our <a href="/about">Trust &amp; Verification Policy</a> and <a href="/privacy">Privacy Policy</a>.</li>`,
     `</ul>`,
     `<h2>Next Steps to Build Your $0 Stack</h2>`,
-    `<p>Ready to assemble a production stack or study track? <a href="/explore">Explore all ${totalCount} verified free resources</a>, <a href="/categories">compare all ${categories.length} developer categories</a>, <a href="/learning">start a free computer science course</a>, or <a href="/students">check eligible student developer packs</a>.</p>`,
+    `<p>Ready to assemble a production stack or study track? <a href="/explore">Explore all ${totalCount} verified free resources</a>, <a href="/collections">browse all curated free collections</a>, <a href="/categories">compare all ${categories.length} developer categories</a>, <a href="/learning">start a free computer science course</a>, or <a href="/students">check eligible student developer packs</a>.</p>`,
     `</aside>`,
   ].join('');
 }
@@ -451,6 +574,14 @@ export function buildRouteSsrSnapshot(ctx: SsrSnapshotContext): string {
   let bodyHtml: string;
   if (normalizedPath === '/' || normalizedPath === '') {
     bodyHtml = renderHomeSnapshot(ctx);
+  } else if (normalizedPath === '/collections') {
+    bodyHtml = renderCollectionsIndexSnapshot(ctx);
+  } else if (normalizedPath.startsWith('/collections/')) {
+    const slug = normalizedPath.slice('/collections/'.length);
+    const col = getSeoCollectionBySlug(slug);
+    bodyHtml = col
+      ? renderCollectionDetailSnapshot(col, ctx)
+      : renderStaticRouteSnapshot(normalizedPath, ctx);
   } else if (normalizedPath.startsWith('/category/')) {
     const location = parseCategoryPagePath(normalizedPath);
     const cat = location ? ctx.categoryBySlug.get(location.slug) : undefined;

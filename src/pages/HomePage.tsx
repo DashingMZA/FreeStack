@@ -40,6 +40,43 @@ const HOME_POPULAR_CATEGORY_ORDER: string[] = [
   'student-benefits',
 ];
 
+const HOME_CURATED_STACKS: ReadonlyArray<{
+  slug: string;
+  label: string;
+  subtitle: string;
+}> = [
+  {
+    slug: 'no-credit-card',
+    label: 'No Credit Card Required',
+    subtitle: '7,800+ tools you can start without a billing card',
+  },
+  {
+    slug: 'free-llm-apis',
+    label: 'Free AI & LLM APIs',
+    subtitle: 'Verified free inference quotas & context limits',
+  },
+  {
+    slug: 'no-api-key-apis',
+    label: 'No-API-Key Public APIs',
+    subtitle: '1,050+ instant JSON & REST endpoints',
+  },
+  {
+    slug: 'official-mcp-servers',
+    label: 'Official MCP Servers',
+    subtitle: '450+ first-party servers for Claude & Cursor',
+  },
+  {
+    slug: 'cors-enabled-apis',
+    label: 'CORS-Enabled Web APIs',
+    subtitle: '990+ APIs callable directly from browsers',
+  },
+  {
+    slug: 'free-databases-no-card',
+    label: 'Free Databases (No Card)',
+    subtitle: 'PostgreSQL, Redis, MongoDB & edge backends',
+  },
+];
+
 export function HomePage({ onNavigate }: HomePageProps) {
   const counts = getCategoryCounts();
   const popularCategories = useMemo(() => {
@@ -363,6 +400,62 @@ export function HomePage({ onNavigate }: HomePageProps) {
                 );
               })}
             </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 6. Curated Free Developer Stacks (Direct links to high-intent SEO hubs) */}
+      <section className="max-w-[1360px] w-full mx-auto px-3 sm:px-6 lg:px-8 content-visibility-auto">
+        <div className="bg-daylight rounded-[16px] sm:rounded-[26px] p-3.5 sm:p-8 md:p-10 flex flex-col gap-3 sm:gap-6">
+          <div className="text-center max-w-2xl mx-auto">
+            <h2 className="font-[var(--font-wallop)] font-extrabold text-[19px] sm:text-[32px] lg:text-[38px] leading-[1.08] tracking-[-0.03em] text-midnight-mouth">
+              Popular free developer stacks
+            </h2>
+            <p className="font-[var(--font-inter)] text-[12px] sm:text-[15.5px] leading-[1.38] sm:leading-[1.45] text-ink/80 mt-1 sm:mt-2">
+              Curated guides filtered by no-card rules, no-API-key REST endpoints, CORS support, and official MCP servers.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3.5">
+            {HOME_CURATED_STACKS.map((stack) => {
+              const href = `/collections/${stack.slug}`;
+              return (
+                <a
+                  key={stack.slug}
+                  href={href}
+                  onClick={(e) => go(e, href)}
+                  onMouseEnter={() => prefetchRouteWithData(href)}
+                  onFocus={() => prefetchRouteWithData(href)}
+                  className="bg-paper rounded-[13px] sm:rounded-[18px] px-3.5 sm:px-5 py-3 sm:py-4 flex items-center justify-between gap-3 border border-midnight-mouth/8 hover:border-midnight-mouth/25 transition-colors group"
+                >
+                  <div className="min-w-0">
+                    <p className="font-[var(--font-wallop)] font-bold text-[13.5px] sm:text-[16px] text-midnight-mouth leading-[1.2] group-hover:underline underline-offset-4">
+                      {stack.label}
+                    </p>
+                    <p className="font-[var(--font-inter)] text-[11.5px] sm:text-[13px] text-ink/75 mt-0.5 leading-[1.35]">
+                      {stack.subtitle}
+                    </p>
+                  </div>
+                  <ArrowRight
+                    className="w-4 h-4 text-midnight-mouth shrink-0 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </a>
+              );
+            })}
+          </div>
+
+          <div className="flex justify-center">
+            <a
+              href="/collections"
+              onClick={(e) => go(e, '/collections')}
+              onMouseEnter={() => prefetchRouteWithData('/collections')}
+              onFocus={() => prefetchRouteWithData('/collections')}
+              className="bg-midnight-mouth text-daylight font-[var(--font-wallop)] font-semibold text-[12.5px] sm:text-[15px] rounded-full px-4 sm:px-5 py-1.5 sm:py-2.5 min-h-[34px] sm:min-h-[40px] inline-flex items-center gap-1.5 sm:gap-2 spring-pill"
+            >
+              <span>View all 12 curated guides</span>
+              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
+            </a>
           </div>
         </div>
       </section>

@@ -369,8 +369,10 @@ async function handleSeo(
       const cards = await loadCards(env);
       return text(buildSitemapXml(origin, meta, cards), "application/xml; charset=utf-8");
     }
-    case "/.well-known/ai-catalog.json":
-      return text(buildAiCatalogJson(origin, meta), "application/json; charset=utf-8");
+    case "/.well-known/ai-catalog.json": {
+      const cards = await loadCards(env);
+      return text(buildAiCatalogJson(origin, meta, cards), "application/json; charset=utf-8");
+    }
     case "/.well-known/ard.json": {
       const headers = { "Access-Control-Allow-Origin": "*" };
       return sendBody(request, buildArdManifestJson(origin, meta), {
@@ -399,7 +401,7 @@ async function handleSpa(request: Request, env: Env, url: URL, pathname: string)
   const hasQuery = [...url.searchParams.keys()].length > 0;
   const meta = await loadMeta(env);
   const cards = await loadCards(env);
-  const routeMeta = await resolveRouteMeta(env, meta, pathname, hasQuery, origin);
+  const routeMeta = await resolveRouteMeta(env, meta, cards, pathname, hasQuery, origin);
 
   let routeDataJson: string | undefined;
   if (!hasQuery) {

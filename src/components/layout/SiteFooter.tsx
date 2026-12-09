@@ -94,9 +94,54 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
 
               <div>
                 <h2 className="font-[var(--font-wallop)] font-bold text-[13.5px] sm:text-[16px] leading-[1.2] text-midnight-mouth mb-1.5 sm:mb-2">
-                  Verification
+                  Curated &amp; Trust
                 </h2>
                 <ul className="flex flex-col gap-0 sm:gap-0.5">
+                  <li>
+                    <a
+                      href="/collections"
+                      onClick={(e) => go(e, '/collections')}
+                      className="inline-flex items-center min-h-[26px] sm:min-h-[30px] py-0.5 font-[var(--font-wallop)] font-semibold text-[12.5px] sm:text-[13.5px] text-midnight-mouth/90 hover:text-midnight-mouth hover:underline underline-offset-4"
+                    >
+                      All Curated Stacks
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="/collections/no-credit-card"
+                      onClick={(e) => go(e, '/collections/no-credit-card')}
+                      className="inline-flex items-center min-h-[26px] sm:min-h-[30px] py-0.5 font-[var(--font-wallop)] font-semibold text-[12.5px] sm:text-[13.5px] text-midnight-mouth/90 hover:text-midnight-mouth hover:underline underline-offset-4"
+                    >
+                      No-Card Resources
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="/collections/free-llm-apis"
+                      onClick={(e) => go(e, '/collections/free-llm-apis')}
+                      className="inline-flex items-center min-h-[26px] sm:min-h-[30px] py-0.5 font-[var(--font-wallop)] font-semibold text-[12.5px] sm:text-[13.5px] text-midnight-mouth/90 hover:text-midnight-mouth hover:underline underline-offset-4"
+                    >
+                      Free LLM APIs
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="/collections/no-api-key-apis"
+                      onClick={(e) => go(e, '/collections/no-api-key-apis')}
+                      className="inline-flex items-center min-h-[26px] sm:min-h-[30px] py-0.5 font-[var(--font-wallop)] font-semibold text-[12.5px] sm:text-[13.5px] text-midnight-mouth/90 hover:text-midnight-mouth hover:underline underline-offset-4"
+                    >
+                      No-API-Key APIs
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="/collections/official-mcp-servers"
+                      onClick={(e) => go(e, '/collections/official-mcp-servers')}
+                      className="inline-flex items-center min-h-[26px] sm:min-h-[30px] py-0.5 font-[var(--font-wallop)] font-semibold text-[12.5px] sm:text-[13.5px] text-midnight-mouth/90 hover:text-midnight-mouth hover:underline underline-offset-4"
+                    >
+                      Official MCP Servers
+                    </a>
+                  </li>
                   <li>
                     <a
                       href="/about"
@@ -104,15 +149,6 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                       className="inline-flex items-center min-h-[26px] sm:min-h-[30px] py-0.5 font-[var(--font-wallop)] font-semibold text-[12.5px] sm:text-[13.5px] text-midnight-mouth/90 hover:text-midnight-mouth hover:underline underline-offset-4"
                     >
                       Trust Policy
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href="/explore?card=not_required"
-                      onClick={(e) => go(e, '/explore?card=not_required')}
-                      className="inline-flex items-center min-h-[26px] sm:min-h-[30px] py-0.5 font-[var(--font-wallop)] font-semibold text-[12.5px] sm:text-[13.5px] text-midnight-mouth/90 hover:text-midnight-mouth hover:underline underline-offset-4"
-                    >
-                      No-Card Resources
                     </a>
                   </li>
                   <li>

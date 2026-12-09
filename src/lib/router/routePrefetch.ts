@@ -4,10 +4,13 @@ import {
   prefetchOffersQuery,
 } from '../data/resources';
 import { LIST_PAGE_SIZE, parseCategoryPagePath } from '../data/pagination';
+import { getSeoCollectionBySlug } from '../seo/collections';
 
 export interface PrefetchPlan {
   routeKey:
     | 'explore'
+    | 'collections'
+    | 'collection-detail'
     | 'categories'
     | 'category'
     | 'offer'
@@ -34,6 +37,22 @@ export function resolvePrefetchPlan(rawPath: string): PrefetchPlan {
       routeKey: 'explore',
       offersQuery: `${queryPrefix}limit=${DEFAULT_PAGE_SIZE}&offset=0&facets=1`,
     };
+  }
+
+  if (pathname === '/collections') {
+    return { routeKey: 'collections' };
+  }
+
+  if (pathname.startsWith('/collections/')) {
+    const slug = pathname.slice('/collections/'.length);
+    const col = getSeoCollectionBySlug(slug);
+    if (col) {
+      return {
+        routeKey: 'collection-detail',
+        offersQuery: `${col.apiQueryString}&limit=${DEFAULT_PAGE_SIZE}&offset=0&facets=1`,
+      };
+    }
+    return { routeKey: 'collection-detail' };
   }
 
   if (pathname === '/categories') {
@@ -107,6 +126,16 @@ export function prefetchRouteChunk(routeKey: PrefetchPlan['routeKey']): void {
   switch (routeKey) {
     case 'explore':
       void import('../../pages/ExplorePage').catch(() => {
+        warmedChunks.delete(routeKey);
+      });
+      break;
+    case 'collections':
+      void import('../../pages/CollectionsIndexPage').catch(() => {
+        warmedChunks.delete(routeKey);
+      });
+      break;
+    case 'collection-detail':
+      void import('../../pages/CollectionDetailPage').catch(() => {
         warmedChunks.delete(routeKey);
       });
       break;

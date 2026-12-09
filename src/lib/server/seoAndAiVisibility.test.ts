@@ -13,6 +13,7 @@ import {
   loadOffersFromDisk,
   loadSourceRegistryFromDisk,
 } from '../data/nodeLoader';
+import { SEO_COLLECTIONS } from '../seo/collections';
 
 const CATEGORIES = loadCategoriesFromDisk();
 const ALL_OFFERS = loadOffersFromDisk();
@@ -939,6 +940,110 @@ describe('On-Page SEO, SSR Crawlability & AI Visibility', () => {
       for (const offer of categoryOffers) {
         assert.ok(seen.has(offer.identity.slug), `Offer ${offer.identity.slug} is not crawl-linked`);
       }
+    });
+
+    it('serves indexable curated SEO collections with FAQPage schema, zero-CLS bootstrap, tag filtering, and freestack.io host support', async () => {
+      const ioHeaders = { 'X-Forwarded-Host': 'freestack.io' };
+
+      // Verify /collections index and every curated collection route
+      const indexRes = await fetch(`${baseUrl}/collections`, { headers: ioHeaders });
+      assert.equal(indexRes.status, 200);
+      const indexHtml = await indexRes.text();
+      assert.ok(indexHtml.includes('<link rel="canonical" href="https://freestack.io/collections" />'));
+      assert.ok(indexHtml.includes('ItemList'));
+
+      for (const col of SEO_COLLECTIONS) {
+        const meta = resolveRouteMeta(
+          `/collections/${col.slug}`,
+          false,
+          'https://freestack.io',
+          offerBySlug,
+          categoryBySlug,
+          ALL_OFFERS
+        );
+        assert.equal(meta.status, 200, `Expected 200 for /collections/${col.slug}`);
+        assert.equal(meta.robots, 'index, follow');
+        assert.ok(
+          meta.title.length >= 30 && meta.title.length <= 60,
+          `Collection title for ${col.slug} must be 30..60 chars, got ${meta.title.length}: "${meta.title}"`
+        );
+        assert.ok(
+          meta.description.length >= 120 && meta.description.length <= 160,
+          `Collection description for ${col.slug} must be 120..160 chars, got ${meta.description.length}`
+        );
+        const jsonLd = JSON.stringify(meta.jsonLd);
+        assert.ok(jsonLd.includes('CollectionPage'), `Missing CollectionPage JSON-LD for ${col.slug}`);
+        assert.ok(jsonLd.includes('BreadcrumbList'), `Missing BreadcrumbList JSON-LD for ${col.slug}`);
+        assert.ok(jsonLd.includes('FAQPage'), `Missing FAQPage JSON-LD for ${col.slug}`);
+
+        const snap = buildRouteSsrSnapshot({
+          pathname: `/collections/${col.slug}`,
+          categories: CATEGORIES,
+          offers: ALL_OFFERS,
+          offerBySlug,
+          categoryBySlug,
+        });
+        const h1Matches = snap.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/gi) ?? [];
+        assert.equal(h1Matches.length, 1, `Expected 1 H1 for /collections/${col.slug}`);
+        assert.ok(stripHtmlToWords(snap).length >= 300, `Expected >=300 words for /collections/${col.slug}`);
+      }
+
+      // Live HTTP test for a tag-filtered collection with inlined bootstrap payload
+      const noKeyRes = await fetch(`${baseUrl}/collections/no-api-key-apis`, { headers: ioHeaders });
+      assert.equal(noKeyRes.status, 200);
+      const noKeyHtml = await noKeyRes.text();
+      assert.ok(
+        noKeyHtml.includes('<link rel="canonical" href="https://freestack.io/collections/no-api-key-apis" />')
+      );
+      const payloadMatch =
+        /<script type="application\/json" id="freestack-route-data">([\s\S]*?)<\/script>/.exec(noKeyHtml);
+      assert.ok(payloadMatch, 'Curated collection must inline zero-CLS route bootstrap data');
+      const payload = JSON.parse(payloadMatch[1]) as {
+        type: string;
+        firstPageKey: string;
+        data: { items: unknown[]; total: number };
+      };
+      assert.equal(payload.type, 'offers-list');
+      assert.ok(payload.data.total >= 1000, `Expected 1000+ no-api-key APIs, got ${payload.data.total}`);
+
+      // Verify /api/offers matches bootstrap byte-for-byte
+      const apiRes = await fetch(`${baseUrl}/api/offers?${payload.firstPageKey}`, { headers: ioHeaders });
+      assert.equal(apiRes.status, 200);
+      assert.deepEqual(payload.data, await apiRes.json());
+
+      // Verify sitemap, llms.txt, and ai-catalog.json include curated collections on freestack.io
+      const [sitemapRes, llmsRes, aiCatalogRes] = await Promise.all([
+        fetch(`${baseUrl}/sitemap.xml`, { headers: ioHeaders }),
+        fetch(`${baseUrl}/llms.txt`, { headers: ioHeaders }),
+        fetch(`${baseUrl}/.well-known/ai-catalog.json`, { headers: ioHeaders }),
+      ]);
+      const sitemapXml = await sitemapRes.text();
+      assert.ok(sitemapXml.includes('<loc>https://freestack.io/collections</loc>'));
+      assert.ok(sitemapXml.includes('<loc>https://freestack.io/collections/no-credit-card</loc>'));
+      assert.ok(sitemapXml.includes('<loc>https://freestack.io/collections/free-llm-apis</loc>'));
+
+      const llmsTxt = await llmsRes.text();
+      assert.ok(llmsTxt.includes('https://freestack.io/collections/no-api-key-apis'));
+
+      const aiCatalog = (await aiCatalogRes.json()) as {
+        counts: { collections: number };
+        collections: Array<{ slug: string; url: string; offers: number }>;
+      };
+      assert.equal(aiCatalog.counts.collections, SEO_COLLECTIONS.length);
+      assert.ok(aiCatalog.collections.every((c) => c.url.startsWith('https://freestack.io/collections/')));
+
+      // Verify FAQPage structured data is emitted on Home, Category, and Offer routes
+      const homeMeta = resolveRouteMeta('/', false, 'https://freestack.io', offerBySlug, categoryBySlug, ALL_OFFERS);
+      assert.ok(JSON.stringify(homeMeta.jsonLd).includes('FAQPage'), 'Home must include FAQPage JSON-LD');
+      const offerMeta = resolveRouteMeta(
+        `/offer/${ALL_OFFERS[0].identity.slug}`,
+        false,
+        'https://freestack.io',
+        offerBySlug,
+        categoryBySlug,
+        ALL_OFFERS
+      );
+      assert.ok(JSON.stringify(offerMeta.jsonLd).includes('FAQPage'), 'Offer must include FAQPage JSON-LD');
     });
   });
 });

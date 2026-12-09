@@ -9,13 +9,20 @@
  * see `scripts/build-worker-catalog.ts`), and facets come precomputed from
  * `dist/catalog/meta.json`.
  *
- * Behaviour kept identical to Express:
+ * Behaviour kept identical to Express (post-upstream-sync, commits 1433e4f +
+ * 26d1c4c):
  * - same accepted query keys (zod `.strict()` → unknown keys are rejected),
- * - same value enums, length caps and error strings,
- * - same normalisation (resourceType/type, sort aliases, card/student),
+ * - same value enums, length caps and error strings — including the zod v4
+ *   issue shapes (`invalid_value` with `values`, `too_big`, `invalid_format`,
+ *   `custom` refine failures, `unrecognized_keys`),
+ * - same normalisation (sparse options, resourceType/type promotion, `tag`
+ *   filter, strict enums — sort aliases, `card=conditional`, `student=true`
+ *   and free-form scope/lang/os/modality/ctx values are now rejected),
  * - same filtering order: `filterAndSortOffers` (imported from src, pure) then
- *   the category / student / verify / MCP / AI post-filters from `query()`,
- * - same payload shape (`count / total / limit / offset / hasMore / items / facets`).
+ *   the category / tag / student / verify / MCP / AI post-filters from `query()`,
+ * - same payload shape (`count / total / limit / offset / items / facets` —
+ *   `hasMore` was dropped from the API payload upstream; the client computes
+ *   it locally from `items.length < total`).
  *
  * Known differences (documented in CLOUDFLARE.md):
  * - `fields=full` list items are resolved to full offers by loading their
@@ -48,7 +55,11 @@ import {
   filterAndSortOffers,
 } from "../../src/lib/filters/filterOffers.ts";
 import { hasMacroTypeGroups } from "../../src/lib/filters/categoryGroups.ts";
-import { stripControlChars } from "./security.ts";
+import {
+  categoryPageCount,
+  parseCategoryPagePath,
+} from "../../src/lib/data/pagination.ts";
+import { getSeoCollectionBySlug } from "../../src/lib/seo/collections.ts";
 import {
   loadCards,
   loadFullCategory,
@@ -109,6 +120,7 @@ export interface OfferQueryOptions {
   resourceType?: ResourceType | "all";
   subcategory?: string;
   subtype?: string;
+  tag?: string;
   card?: RequirementState | "all";
   pricing?: PricingModel[];
   student?: StudentAccessState | "all" | "1";
@@ -134,206 +146,287 @@ export interface OfferQueryOptions {
   includeFacets?: boolean;
 }
 
+/**
+ * Zod v4 issue shape, as Express returns it from `parseOffersQuery`
+ * (verified against the real parser — see the probe in the sync notes).
+ * `values` arrays are reproduced exactly as zod emits them, including the
+ * `student` enum where zod reports `["1", "all", ...]` despite the schema
+ * listing `'all'` first.
+ */
+export interface ZodIssueLike {
+  code: string;
+  path: string[];
+  message: string;
+  values?: string[];
+  keys?: string[];
+  origin?: string;
+  maximum?: number;
+  inclusive?: boolean;
+  format?: string;
+  pattern?: string;
+}
+
 export type OffersQueryParseResult =
   | { ok: true; options: OfferQueryOptions; includeFacets: boolean }
-  | { ok: false; error: string; issues?: Array<{ path: string; message: string }> };
+  | { ok: false; error: string; issues?: ZodIssueLike[] };
 
 const KNOWN_KEYS = new Set([
   "q", "category", "type", "typeGroup", "resourceType", "subcategory", "subtype",
-  "card", "pricing", "student", "verify", "status", "region", "official", "scope",
-  "lang", "os", "modality", "ctx", "format", "difficulty", "topic", "language",
-  "learningOnly", "slugs", "fields", "facets", "sort", "limit", "offset",
+  "tag", "card", "pricing", "student", "verify", "status", "region", "official",
+  "scope", "lang", "os", "modality", "ctx", "format", "difficulty", "topic",
+  "language", "learningOnly", "slugs", "fields", "facets", "sort", "limit", "offset",
 ]);
 
 const ENUMS: Record<string, readonly string[]> = {
-  category: [...VALID_CATEGORY_SLUGS, "all"],
-  card: ["not_required", "required", "conditional", "unknown", "all"],
-  student: ["true", "false", "1", "0", "all", "eligible", "exclusive", "not_eligible", "unknown"],
+  category: [
+    "all", "ai-ml", "mcp", "cloud-hosting", "developer-tools", "databases-backend",
+    "learning", "student-benefits", "apis-integrations", "design-creative",
+    "security-networking", "productivity-collaboration",
+  ],
+  resourceType: [
+    "all", "software", "ai_model", "mcp_server", "api", "course", "book",
+    "documentation", "tutorial", "roadmap", "dataset", "cloud_service",
+    "developer_tool", "student_benefit", "practice", "other",
+  ],
+  card: ["all", "required", "not_required", "unknown"],
+  student: ["1", "all", "eligible", "exclusive", "not_eligible", "unknown"],
   verify: ["all", "exclusive", "eligible", "required", "not_required"],
   status: ["all", "verified", "needs_review", "expired", "unavailable", "unverified"],
-  official: ["1", "0", "true", "false", "all"],
-  learningOnly: ["1", "0", "true", "false"],
+  official: ["0", "1", "true", "false"],
+  scope: ["all", "local", "cloud", "embedded"],
+  lang: ["all", "typescript", "python", "go", "rust", "java", "csharp", "cpp", "ruby"],
+  os: ["all", "macos", "windows", "linux"],
+  modality: ["all", "text", "text-image", "image", "code", "audio", "embedding", "gateway"],
+  ctx: ["all", "1m", "256k", "128k", "32k"],
+  format: ["all", "course", "book", "documentation", "tutorial", "roadmap", "video", "practice", "challenge", "other"],
+  difficulty: ["all", "beginner", "intermediate", "advanced", "all_levels", "unknown"],
+  learningOnly: ["0", "1", "true", "false"],
   fields: ["card", "full"],
-  facets: ["1", "0", "true", "false"],
-  sort: [
-    "relevance", "use_case", "context_desc", "recently_added", "recently_verified",
-    "name_asc", "verified", "newest", "alphabetical",
-  ],
+  facets: ["0", "1", "true", "false"],
+  sort: ["relevance", "use_case", "context_desc", "recently_added", "recently_verified", "name_asc"],
 };
 
 const MAX_LEN: Record<string, number> = {
-  q: 160, type: 80, typeGroup: 80, resourceType: 80, subcategory: 120, subtype: 100,
-  pricing: 240, region: 80, scope: 40, lang: 40, os: 40, modality: 40, ctx: 40,
-  format: 40, difficulty: 40, topic: 100, language: 60, slugs: 4096,
+  q: 120, type: 64, typeGroup: 64, subcategory: 100, subtype: 100,
+  pricing: 240, region: 64, topic: 80, language: 64, slugs: 6000,
 };
 
-function clean(value: string | null | undefined): string | undefined {
-  if (value === null || value === undefined) return undefined;
-  return stripControlChars(value).trim();
+const TAG_RE = /^[a-zA-Z0-9:_ -]{1,64}$/;
+const SLUG_RE = /^[a-z0-9-]{1,120}$/;
+
+function isTruthyFlag(value: string | undefined): boolean {
+  return value === "1" || value === "true";
 }
 
-/** Hand-rolled equivalent of Express `parseOffersQuery` (zod schema + normalisation). */
+/**
+ * Hand-rolled equivalent of Express `parseOffersQuery` (zod schema +
+ * normalisation), reproducing zod v4's issue shapes exactly. Field order
+ * below follows the schema's key order, which is the order zod reports
+ * issues in. Unlike the old schema, string fields are NOT control-char
+ * stripped or trimmed here — only `tag` is trimmed (the schema does the
+ * same); `filterAndSortOffers` handles query normalisation downstream.
+ */
 export function parseOffersQuery(
   params: URLSearchParams,
 ): OffersQueryParseResult {
-  const issues: Array<{ path: string; message: string }> = [];
+  const issues: ZodIssueLike[] = [];
   const raw: Record<string, string> = {};
+  const unknownKeys: string[] = [];
   for (const key of params.keys()) {
     if (!KNOWN_KEYS.has(key)) {
-      return {
-        ok: false,
-        error: "Invalid query parameters",
-        issues: [{ path: key, message: `Unrecognized key: "${key}"` }],
-      };
+      if (!unknownKeys.includes(key)) unknownKeys.push(key);
+      continue;
     }
     if (params.getAll(key).length > 1) {
-      return { ok: false, error: "Invalid query parameters" };
+      return { ok: false, error: "Duplicate or non-scalar query parameters are not allowed" };
     }
     raw[key] = params.get(key) ?? "";
   }
 
-  for (const [key, allowed] of Object.entries(ENUMS)) {
+  // Validate in the schema's own key order — zod reports issues in that
+  // order, with `unrecognized_keys` last.
+  const enumIssue = (key: string) => {
+    const allowed = ENUMS[key];
     const value = raw[key];
     if (value !== undefined && !allowed.includes(value)) {
-      issues.push({ path: key, message: `Invalid option: expected one of ${allowed.map((a) => `"${a}"`).join(", ")}` });
+      issues.push({
+        code: "invalid_value",
+        values: [...allowed],
+        path: [key],
+        message: `Invalid option: expected one of ${allowed.map((a) => `"${a}"`).join("|")}`,
+      });
     }
-  }
-  for (const [key, max] of Object.entries(MAX_LEN)) {
+  };
+  const lengthIssue = (key: string) => {
+    const max = MAX_LEN[key];
     const value = raw[key];
     if (value !== undefined && value.length > max) {
-      issues.push({ path: key, message: `String must contain at most ${max} character(s)` });
+      issues.push({
+        origin: "string",
+        code: "too_big",
+        maximum: max,
+        inclusive: true,
+        path: [key],
+        message: `Too big: expected string to have <=${max} characters`,
+      });
+    }
+  };
+
+  lengthIssue("q");
+  enumIssue("category");
+  lengthIssue("type");
+  lengthIssue("typeGroup");
+  enumIssue("resourceType");
+  lengthIssue("subcategory");
+  lengthIssue("subtype");
+  // `tag` is trimmed by the schema, then regex-validated.
+  const tagValue = raw.tag !== undefined ? raw.tag.trim() : undefined;
+  if (tagValue !== undefined && !TAG_RE.test(tagValue)) {
+    issues.push({
+      origin: "string",
+      code: "invalid_format",
+      format: "regex",
+      pattern: "/^[a-zA-Z0-9:_ -]{1,64}$/",
+      path: ["tag"],
+      message: "Invalid tag filter value",
+    });
+  }
+  enumIssue("card");
+  // `pricing` refine: at most 10 parts, each a known pricing model.
+  if (raw.pricing !== undefined && raw.pricing.trim() !== "") {
+    const parts = raw.pricing.split(",").map((p) => p.trim()).filter(Boolean);
+    if (
+      parts.length > 10 ||
+      parts.some((p) => !VALID_PRICING_VALUES.has(p as PricingModel))
+    ) {
+      issues.push({ code: "custom", path: ["pricing"], message: "Invalid pricing filter value" });
     }
   }
-  for (const key of ["limit", "offset"]) {
-    const value = raw[key];
-    if (value !== undefined && !/^\d+$/.test(value)) {
-      issues.push({ path: key, message: "Invalid" });
+  enumIssue("student");
+  enumIssue("verify");
+  enumIssue("status");
+  lengthIssue("region");
+  enumIssue("official");
+  enumIssue("scope");
+  enumIssue("lang");
+  enumIssue("os");
+  enumIssue("modality");
+  enumIssue("ctx");
+  enumIssue("format");
+  enumIssue("difficulty");
+  lengthIssue("topic");
+  lengthIssue("language");
+  enumIssue("learningOnly");
+  lengthIssue("slugs");
+  // `slugs` refine: at most 100 parts, each a valid slug.
+  if (raw.slugs !== undefined && raw.slugs.trim() !== "") {
+    const parts = raw.slugs.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 100 || parts.some((s) => !SLUG_RE.test(s))) {
+      issues.push({ code: "custom", path: ["slugs"], message: "Invalid slugs list" });
     }
+  }
+  enumIssue("sort");
+  const limit = raw.limit !== undefined ? Number.parseInt(raw.limit, 10) : 24;
+  const offset = raw.offset !== undefined ? Number.parseInt(raw.offset, 10) : 0;
+  if (raw.limit !== undefined && !/^\d{1,4}$/.test(raw.limit)) {
+    issues.push({
+      origin: "string",
+      code: "invalid_format",
+      format: "regex",
+      pattern: "/^\\d{1,4}$/",
+      path: ["limit"],
+      message: "limit must be an integer",
+    });
+  } else if (limit < 1 || limit > 100) {
+    issues.push({ code: "custom", path: ["limit"], message: "limit must be between 1 and 100" });
+  }
+  if (raw.offset !== undefined && !/^\d{1,6}$/.test(raw.offset)) {
+    issues.push({
+      origin: "string",
+      code: "invalid_format",
+      format: "regex",
+      pattern: "/^\\d{1,6}$/",
+      path: ["offset"],
+      message: "offset must be a non-negative integer",
+    });
+  } else if (offset < 0 || offset > 20000) {
+    issues.push({ code: "custom", path: ["offset"], message: "offset must be between 0 and 20000" });
+  }
+  enumIssue("fields");
+  enumIssue("facets");
+  if (unknownKeys.length > 0) {
+    issues.push({
+      code: "unrecognized_keys",
+      keys: unknownKeys,
+      path: [],
+      message:
+        unknownKeys.length === 1
+          ? `Unrecognized key: "${unknownKeys[0]}"`
+          : `Unrecognized keys: ${unknownKeys.map((k) => `"${k}"`).join(", ")}`,
+    });
   }
   if (issues.length > 0) {
     return { ok: false, error: "Invalid query parameters", issues };
   }
 
-  const limit = raw.limit !== undefined ? Number.parseInt(raw.limit, 10) : 24;
-  const offset = raw.offset !== undefined ? Number.parseInt(raw.offset, 10) : 0;
-  if (limit < 1 || limit > 100) {
-    return {
-      ok: false,
-      error: "Invalid query parameters",
-      issues: [{ path: "limit", message: "limit must be between 1 and 100" }],
-    };
-  }
-  if (offset < 0 || offset > 20000) {
-    return {
-      ok: false,
-      error: "Invalid query parameters",
-      issues: [{ path: "offset", message: "offset must be between 0 and 20000" }],
-    };
-  }
-
-  let pricingModels: PricingModel[] = [];
-  if (raw.pricing) {
-    const split = raw.pricing.split(",").map((s) => s.trim()).filter(Boolean);
-    for (const item of split) {
-      if (!VALID_PRICING_VALUES.has(item as PricingModel)) {
-        return { ok: false, error: `Invalid pricing model filter: ${item}` };
-      }
-      pricingModels.push(item as PricingModel);
-    }
-  }
-
-  let resolvedResourceType: ResourceType | "all" = "all";
-  let resolvedTypeGroup = clean(raw.typeGroup) ?? "all";
-  const type = clean(raw.type);
-  const resourceType = clean(raw.resourceType);
-  const category = raw.category as CategorySlug | "all" | undefined;
-  if (resourceType && resourceType !== "all") {
-    if (VALID_RESOURCE_TYPES.has(resourceType as ResourceType)) {
-      resolvedResourceType = resourceType as ResourceType;
-    } else {
-      return { ok: false, error: `Invalid resourceType filter: ${resourceType}` };
-    }
-  } else if (type && type !== "all") {
-    if (
-      VALID_RESOURCE_TYPES.has(type as ResourceType) &&
-      (!category || category === "all")
-    ) {
-      resolvedResourceType = type as ResourceType;
-    } else {
-      resolvedTypeGroup = type;
-    }
-  }
-
-  let sortBy: SortOption | undefined;
-  const sort = raw.sort;
-  if (sort === "verified" || sort === "recently_verified") sortBy = "recently_verified";
-  else if (sort === "newest" || sort === "recently_added") sortBy = "recently_added";
-  else if (sort === "alphabetical" || sort === "name_asc") sortBy = "name_asc";
-  else if (sort === "use_case" || sort === "context_desc" || sort === "relevance") {
-    sortBy = sort;
-  }
-
-  const cardRaw = raw.card;
-  const normalizedCard: RequirementState | "all" =
-    cardRaw === "not_required" || cardRaw === "required" || cardRaw === "unknown"
-      ? cardRaw
-      : "all";
-
-  let normalizedStudent: StudentAccessState | "all" | "1" = "all";
-  const student = raw.student;
-  if (student === "true") normalizedStudent = "exclusive";
-  else if (student === "1") normalizedStudent = "1";
-  else if (
-    student === "eligible" ||
-    student === "exclusive" ||
-    student === "not_eligible" ||
-    student === "unknown"
-  ) {
-    normalizedStudent = student;
-  }
-
-  const slugsRaw = clean(raw.slugs);
-  const slugList = slugsRaw
-    ? slugsRaw
-        .split(",")
-        .map((s) => s.trim())
-        .filter((s) => /^[a-z0-9-]{1,120}$/.test(s))
-        .slice(0, 100)
+  const pricing = raw.pricing
+    ? (raw.pricing.split(",").map((p) => p.trim()).filter(Boolean) as PricingModel[])
+    : undefined;
+  const slugs = raw.slugs
+    ? raw.slugs.split(",").map((s) => s.trim()).filter(Boolean)
     : undefined;
 
+  // resourceType/type promotion, mirroring Express exactly: an absent
+  // resourceType plus a `type` that is 'all' or a known resource type
+  // promotes `type` into resourceType and drops `type` itself.
+  let resourceType: ResourceType | "all" | undefined =
+    raw.resourceType as ResourceType | "all" | undefined;
+  let typeVal: string | undefined = raw.type;
+  if (
+    !resourceType &&
+    raw.type &&
+    (raw.type === "all" || VALID_RESOURCE_TYPES.has(raw.type as ResourceType))
+  ) {
+    resourceType = raw.type as ResourceType | "all";
+    typeVal = undefined;
+  }
+
+  const includeFacets = isTruthyFlag(raw.facets);
   return {
     ok: true,
-    includeFacets: raw.facets === "1" || raw.facets === "true",
+    includeFacets,
     options: {
-      q: clean(raw.q) ?? "",
-      category: category ?? "all",
-      type: resolvedTypeGroup,
-      typeGroup: resolvedTypeGroup,
-      resourceType: resolvedResourceType,
-      subcategory: clean(raw.subcategory) ?? "all",
-      subtype: clean(raw.subtype) ?? "all",
-      card: normalizedCard,
-      pricing: pricingModels,
-      student: normalizedStudent,
-      verify: (raw.verify as OfferQueryOptions["verify"]) ?? "all",
-      status: (raw.status as VerificationStatus | "all") ?? "all",
-      region: clean(raw.region) ?? "all",
-      official: raw.official === "1" || raw.official === "true",
-      scope: clean(raw.scope) ?? "all",
-      lang: clean(raw.lang) ?? "all",
-      os: clean(raw.os) ?? "all",
-      modality: (clean(raw.modality) as AiModalityId | "all") ?? "all",
-      ctx: clean(raw.ctx) ?? "all",
-      format: (clean(raw.format) as LearningFormat | "all") ?? "all",
-      difficulty: (clean(raw.difficulty) as LearningDifficulty | "all") ?? "all",
-      topic: clean(raw.topic) ?? "all",
-      language: clean(raw.language) ?? "all",
-      learningOnly: raw.learningOnly === "1" || raw.learningOnly === "true",
-      slugs: slugList,
-      sort: sortBy,
+      ...(raw.q !== undefined ? { q: raw.q } : {}),
+      ...(raw.category !== undefined ? { category: raw.category as CategorySlug | "all" } : {}),
+      ...(typeVal !== undefined ? { type: typeVal } : {}),
+      ...(raw.typeGroup !== undefined ? { typeGroup: raw.typeGroup } : {}),
+      ...(resourceType !== undefined ? { resourceType } : {}),
+      ...(raw.subcategory !== undefined ? { subcategory: raw.subcategory } : {}),
+      ...(raw.subtype !== undefined ? { subtype: raw.subtype } : {}),
+      ...(tagValue !== undefined ? { tag: tagValue } : {}),
+      ...(raw.card !== undefined ? { card: raw.card as RequirementState | "all" } : {}),
+      ...(pricing && pricing.length > 0 ? { pricing } : {}),
+      ...(raw.student !== undefined ? { student: raw.student as StudentAccessState | "all" | "1" } : {}),
+      ...(raw.verify !== undefined ? { verify: raw.verify as OfferQueryOptions["verify"] } : {}),
+      ...(raw.status !== undefined ? { status: raw.status as VerificationStatus | "all" } : {}),
+      ...(raw.region !== undefined ? { region: raw.region } : {}),
+      ...(raw.official !== undefined ? { official: isTruthyFlag(raw.official) } : {}),
+      ...(raw.scope !== undefined ? { scope: raw.scope } : {}),
+      ...(raw.lang !== undefined ? { lang: raw.lang } : {}),
+      ...(raw.os !== undefined ? { os: raw.os } : {}),
+      ...(raw.modality !== undefined ? { modality: raw.modality as AiModalityId | "all" } : {}),
+      ...(raw.ctx !== undefined ? { ctx: raw.ctx } : {}),
+      ...(raw.format !== undefined ? { format: raw.format as LearningFormat | "all" } : {}),
+      ...(raw.difficulty !== undefined ? { difficulty: raw.difficulty as LearningDifficulty | "all" } : {}),
+      ...(raw.topic !== undefined ? { topic: raw.topic } : {}),
+      ...(raw.language !== undefined ? { language: raw.language } : {}),
+      ...(raw.learningOnly !== undefined ? { learningOnly: isTruthyFlag(raw.learningOnly) } : {}),
+      ...(slugs && slugs.length > 0 ? { slugs } : {}),
+      ...(raw.sort !== undefined ? { sort: raw.sort as SortOption } : {}),
       limit,
       offset,
       fields: (raw.fields as "card" | "full") ?? "card",
+      includeFacets,
     },
   };
 }
@@ -343,7 +436,6 @@ export interface OffersApiPayload {
   total: number;
   limit: number;
   offset: number;
-  hasMore: boolean;
   items: Offer[];
   facets?: Record<string, unknown>;
 }
@@ -360,7 +452,6 @@ function toPayload(
     total,
     limit,
     offset,
-    hasMore: offset + items.length < total,
     items,
     ...(facets ? { facets } : {}),
   };
@@ -500,6 +591,11 @@ export async function runOffersQuery(
     }
   }
 
+  if (opts.tag && opts.tag !== "all") {
+    const targetTag = opts.tag;
+    filtered = filtered.filter((o) => o.classification.tags.includes(targetTag));
+  }
+
   if (opts.student === "1") {
     filtered = filtered.filter(
       (o) =>
@@ -602,7 +698,15 @@ export async function getOfferDetail(
   return { offer, related };
 }
 
-/** Runs the exact `/api/offers` query a list window needs (route bootstrap / SSR). */
+const DEFAULT_INFINITE_PAGE_SIZE = 24;
+const LIST_PAGE_SIZE = 48;
+const OFFER_SLUG_RE = /^[a-z0-9-]{1,120}$/;
+
+/**
+ * Port of Express `runOffersListQuery`: executes a list query through the
+ * exact same parser and serializer as `/api/offers`. Facets are only
+ * requested when `includeFacets` is set; duplicate query keys return null.
+ */
 export async function runOffersListQuery(
   env: Env,
   meta: WorkerCatalogMeta,
@@ -610,11 +714,15 @@ export async function runOffersListQuery(
   queryString: string,
   limit: number,
   offset: number,
+  includeFacets = false,
 ): Promise<OffersApiPayload | null> {
   const params = new URLSearchParams(queryString);
+  for (const key of params.keys()) {
+    if (params.getAll(key).length > 1) return null;
+  }
   params.set("limit", String(limit));
   params.set("offset", String(offset));
-  params.set("facets", "1");
+  if (includeFacets) params.set("facets", "1");
   const parsed = parseOffersQuery(params);
   if (!parsed.ok) return null;
   return runOffersQuery(env, meta, cards, parsed.options, parsed.includeFacets);
@@ -627,36 +735,6 @@ export function firstPageCacheKey(
   offset = 0,
 ): string {
   return `${queryString}${queryString ? "&" : ""}limit=${pageSize}&offset=${offset}&facets=1`;
-}
-
-export interface ListBootstrapTarget {
-  queryString: string;
-  pageSize: number;
-  offset: number;
-}
-
-/** Port of `listBootstrapTargetForPath` — the first query each list route issues. */
-export function listBootstrapTargetForPath(pathname: string): ListBootstrapTarget | null {
-  const normalized = pathname === "" ? "/" : pathname.replace(/\/+$/, "") || "/";
-  const match = /^\/category\/([a-z0-9-]{1,80})(?:\/page\/([1-9]\d{0,3}))?$/.exec(normalized);
-  if (match) {
-    const page = match[2] ? Number(match[2]) : 1;
-    return {
-      queryString: `category=${match[1]}&sort=relevance`,
-      pageSize: page <= 1 ? 24 : 48,
-      offset: page <= 1 ? 0 : (page - 1) * 48,
-    };
-  }
-  if (normalized === "/explore") {
-    return { queryString: "", pageSize: 24, offset: 0 };
-  }
-  if (normalized === "/students") {
-    return { queryString: "category=student-benefits", pageSize: 24, offset: 0 };
-  }
-  if (normalized === "/learning") {
-    return { queryString: "learningOnly=1", pageSize: 24, offset: 0 };
-  }
-  return null;
 }
 
 export type RouteBootstrap =
@@ -676,27 +754,88 @@ export async function buildRouteBootstrap(
   cards: Offer[],
   pathname: string,
 ): Promise<RouteBootstrap | null> {
-  const normalized = pathname === "" ? "/" : pathname.replace(/\/+$/, "") || "/";
+  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
 
-  if (normalized.startsWith("/offer/")) {
-    const slug = normalized.slice("/offer/".length);
-    if (!/^[a-z0-9-]{1,120}$/.test(slug)) return null;
+  if (normalizedPath.startsWith("/offer/")) {
+    const slug = normalizedPath.slice("/offer/".length);
+    if (!OFFER_SLUG_RE.test(slug)) return null;
     const detail = await getOfferDetail(env, slug);
     if (!detail) return null;
-    return { type: "offer-detail", path: normalized, data: detail };
+    return {
+      type: "offer-detail",
+      path: `/offer/${slug}`,
+      data: detail,
+    };
   }
 
-  const target = listBootstrapTargetForPath(normalized);
-  if (target === null) return null;
-  const data = await runOffersListQuery(env, meta, cards, target.queryString, target.pageSize, target.offset);
-  if (!data) return null;
-  return {
-    type: "offers-list",
-    path: normalized,
-    queryString: target.queryString,
-    firstPageKey: firstPageCacheKey(target.queryString, target.pageSize, target.offset),
-    data,
+  const categoryLocation = parseCategoryPagePath(normalizedPath);
+  if (categoryLocation) {
+    const catSlug = categoryLocation.slug as CategorySlug;
+    if (!Object.prototype.hasOwnProperty.call(meta.categoryCounts, catSlug)) {
+      return null;
+    }
+    const itemCount = meta.categoryCounts[catSlug] ?? 0;
+    const totalPages = categoryPageCount(itemCount);
+    if (categoryLocation.page > totalPages) {
+      return null;
+    }
+    const queryString = `category=${encodeURIComponent(catSlug)}&sort=relevance`;
+    const isDeepPage = categoryLocation.page > 1;
+    const limit = isDeepPage ? LIST_PAGE_SIZE : DEFAULT_INFINITE_PAGE_SIZE;
+    const offset = isDeepPage ? (categoryLocation.page - 1) * LIST_PAGE_SIZE : 0;
+    const firstPageKey = `${queryString}&limit=${limit}&offset=${offset}&facets=1`;
+    const data = await runOffersListQuery(env, meta, cards, queryString, limit, offset, true);
+    if (!data) return null;
+    return {
+      type: "offers-list",
+      path: normalizedPath,
+      queryString,
+      firstPageKey,
+      data,
+    };
+  }
+
+  const listRoute = async (
+    queryString: string,
+  ): Promise<RouteBootstrap | null> => {
+    const firstPageKey = `${queryString}${queryString ? "&" : ""}limit=${DEFAULT_INFINITE_PAGE_SIZE}&offset=0&facets=1`;
+    const data = await runOffersListQuery(
+      env,
+      meta,
+      cards,
+      queryString,
+      DEFAULT_INFINITE_PAGE_SIZE,
+      0,
+      true,
+    );
+    if (!data) return null;
+    return {
+      type: "offers-list",
+      path: normalizedPath,
+      queryString,
+      firstPageKey,
+      data,
+    };
   };
+
+  if (normalizedPath === "/explore") {
+    return listRoute("");
+  }
+  if (normalizedPath === "/learning") {
+    return listRoute("learningOnly=1");
+  }
+  if (normalizedPath === "/students") {
+    return listRoute("category=student-benefits");
+  }
+
+  if (normalizedPath.startsWith("/collections/")) {
+    const slug = normalizedPath.slice("/collections/".length);
+    const col = getSeoCollectionBySlug(slug);
+    if (!col) return null;
+    return listRoute(col.apiQueryString);
+  }
+
+  return null;
 }
 
 /** Port of `serializeRouteBootstrap` — safe to embed in a JSON script tag. */

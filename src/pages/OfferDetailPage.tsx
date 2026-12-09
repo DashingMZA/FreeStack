@@ -37,6 +37,8 @@ import {
 } from '../lib/utils/formatters';
 import { shareOrCopyOffer, useSavedOffers } from '../lib/saved/savedOffers';
 import { getBackNavigationMeta } from '../lib/router/navigationHistory';
+import { prefetchRouteWithData } from '../lib/router/routePrefetch';
+import { getMatchingCollectionsForOffer } from '../lib/seo/collections';
 import { safeExternalUrl } from '../lib/utils/safeExternalUrl';
 import { getCategoryBgClass } from '../components/illustrations/TocaStickers';
 import { OfferLogo } from '../components/offers/OfferLogo';
@@ -602,6 +604,37 @@ export function OfferDetailPage({
                 Tags: {offer.classification.tags.join(' · ')}
               </div>
             )}
+
+            {(() => {
+              const matchingCollections = getMatchingCollectionsForOffer(offer, 4);
+              if (matchingCollections.length === 0) return null;
+              return (
+                <div className="pt-2.5 border-t border-midnight-mouth/10 flex flex-col gap-2">
+                  <h3 className="font-[var(--font-wallop)] font-semibold text-[12.5px] sm:text-[14px] text-midnight-mouth">
+                    Featured in curated free collections
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                    {matchingCollections.map((col) => {
+                      const href = `/collections/${col.slug}`;
+                      return (
+                        <a
+                          key={col.slug}
+                          href={href}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onNavigate(href);
+                          }}
+                          onMouseEnter={() => prefetchRouteWithData(href)}
+                          className="bg-paper text-midnight-mouth hover:bg-sunshine-yellow font-[var(--font-wallop)] font-semibold text-[11.5px] sm:text-[12.5px] rounded-full px-3 py-1.5 min-h-[30px] inline-flex items-center border border-midnight-mouth/10 transition-colors"
+                        >
+                          {col.name}
+                        </a>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
           </section>
         </div>
 

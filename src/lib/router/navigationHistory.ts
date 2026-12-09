@@ -1,4 +1,5 @@
 import { parseCategoryPagePath } from '../data/pagination';
+import { getSeoCollectionBySlug } from '../seo/collections';
 
 export interface HistoryEntry {
   id: number;
@@ -223,6 +224,17 @@ export function getBackNavigationMeta(
   }
   if (pathname === '/categories') {
     return { targetHref, label: 'Back to Categories' };
+  }
+  if (pathname === '/collections') {
+    return { targetHref, label: 'Back to Collections' };
+  }
+  if (pathname.startsWith('/collections/')) {
+    const colSlug = pathname.replace('/collections/', '').replace(/\/$/, '');
+    const col = getSeoCollectionBySlug(colSlug);
+    return {
+      targetHref,
+      label: col ? `Back to ${col.shortLabel}` : 'Back to Collections',
+    };
   }
   if (pathname.startsWith('/category/')) {
     const categoryLocation = parseCategoryPagePath(pathname);
