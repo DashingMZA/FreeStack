@@ -9,6 +9,9 @@ dist-server/
 server.js
 *.tsbuildinfo
 
+# Cloudflare Workers local state (wrangler dev / deploy metadata)
+.wrangler/
+
 # Test & coverage outputs
 coverage/
 .nyc_output/

@@ -184,6 +184,7 @@ Before opening a Pull Request:
 - **Non-Spoofable Rate-Limit Keys**: `express` `trust proxy` defaults to `false`, so limiters key on the real TCP peer address. Set `TRUST_PROXY` (hop count or `IP/CIDR` allowlist) only behind a proxy that strips inbound forwarding headers — see [**DEPLOY.md**](./DEPLOY.md). Never set `TRUST_PROXY=true`.
 - **Runtime State & Scale-Out**: rate-limit counters live in memory per instance and the community report queue is a JSON file on disk. Read [**DEPLOY.md §5**](./DEPLOY.md) before running more than one replica or hosting on an ephemeral (serverless) platform.
 - **Deployment Guide**: See [**DEPLOY.md**](./DEPLOY.md) for production environment variables, reverse-proxy/TLS setup, and the 20-point launch security checklist.
+- **Cloudflare Worker**: FreeStack also runs as a Cloudflare Worker — same SPA and JSON API, no Express server. Run `npm run build:cf` then `npm run dev:cf` locally, or `npm run deploy:cf` to deploy (needs your own `wrangler login`). See [**CLOUDFLARE.md**](./CLOUDFLARE.md) for the endpoint list, the catalog-bundling design, and what does not work on Workers (community reports are not stored; rate limits are a per-isolate backstop).
 - **Vulnerability Disclosure**: Read our [**Security Policy**](./SECURITY.md) (also published at [`/.well-known/security.txt`](./public/.well-known/security.txt)) for responsible disclosure steps.
 
 ---
