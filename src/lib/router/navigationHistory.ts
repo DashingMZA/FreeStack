@@ -1,3 +1,5 @@
+import { parseCategoryPagePath } from '../data/pagination';
+
 export interface HistoryEntry {
   id: number;
   url: string;
@@ -223,8 +225,10 @@ export function getBackNavigationMeta(
     return { targetHref, label: 'Back to Categories' };
   }
   if (pathname.startsWith('/category/')) {
-    const slug = pathname.replace('/category/', '').replace(/\/$/, '');
-    const catName = resolvers.getCategoryName?.(slug);
+    const categoryLocation = parseCategoryPagePath(pathname);
+    const catName = categoryLocation
+      ? resolvers.getCategoryName?.(categoryLocation.slug)
+      : undefined;
     return {
       targetHref,
       label: catName ? `Back to ${catName}` : 'Back to Category',

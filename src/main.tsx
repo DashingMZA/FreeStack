@@ -1,5 +1,6 @@
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { seedRouteBootstrap } from './lib/data/resources.ts';
 import './index.css';
 
 // Enforce light-only appearance and clear any legacy dark-mode preference
@@ -48,6 +49,20 @@ if (typeof window !== 'undefined') {
 }
 
 const rootElement = document.getElementById('root')!;
+
+// Consume the server-inlined route payload before the first render so the route mounts
+// with data instead of a skeleton. Failure is non-fatal: the hook falls back to fetching.
+if (typeof document !== 'undefined') {
+  const bootstrapScript = document.getElementById('freestack-route-data');
+  if (bootstrapScript?.textContent) {
+    try {
+      seedRouteBootstrap(JSON.parse(bootstrapScript.textContent));
+    } catch {
+      // Malformed payload: keep the pre-bootstrap fetch behaviour.
+    }
+  }
+}
+
 const normalizedPath = typeof window !== 'undefined' ? window.location.pathname : '/';
 if (
   rootElement.dataset.freestackHomeSsr === 'true' &&

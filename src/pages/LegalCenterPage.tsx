@@ -767,7 +767,7 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="e.g., Aarav Sharma / Jane Doe"
-                    className="bg-paper text-midnight-mouth font-[var(--font-inter)] text-[13.5px] rounded-[12px] px-3.5 py-2.5 min-h-[40px] border border-midnight-mouth/12"
+                    className="bg-paper text-midnight-mouth font-[var(--font-inter)] text-[16px] sm:text-[13.5px] rounded-[12px] px-3.5 py-2.5 min-h-[40px] border border-midnight-mouth/12"
                   />
                 </div>
 
@@ -784,7 +784,7 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="bg-paper text-midnight-mouth font-[var(--font-inter)] text-[13.5px] rounded-[12px] px-3.5 py-2.5 min-h-[40px] border border-midnight-mouth/12"
+                    className="bg-paper text-midnight-mouth font-[var(--font-inter)] text-[16px] sm:text-[13.5px] rounded-[12px] px-3.5 py-2.5 min-h-[40px] border border-midnight-mouth/12"
                   />
                 </div>
 
@@ -801,7 +801,7 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
                     value={stateOrRegion}
                     onChange={(e) => setStateOrRegion(e.target.value)}
                     placeholder="e.g., Maharashtra, IN or CA, USA"
-                    className="bg-paper text-midnight-mouth font-[var(--font-inter)] text-[13.5px] rounded-[12px] px-3.5 py-2.5 min-h-[40px] border border-midnight-mouth/12"
+                    className="bg-paper text-midnight-mouth font-[var(--font-inter)] text-[16px] sm:text-[13.5px] rounded-[12px] px-3.5 py-2.5 min-h-[40px] border border-midnight-mouth/12"
                   />
                 </div>
               </div>
@@ -822,7 +822,7 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
                       value={nomineeName}
                       onChange={(e) => setNomineeName(e.target.value)}
                       placeholder="Full legal name of nominated person"
-                      className="bg-paper text-midnight-mouth font-[var(--font-inter)] text-[13px] rounded-[10px] px-3 py-2 min-h-[38px] border border-midnight-mouth/12"
+                      className="bg-paper text-midnight-mouth font-[var(--font-inter)] text-[16px] sm:text-[13px] rounded-[10px] px-3 py-2 min-h-[38px] border border-midnight-mouth/12"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -838,7 +838,7 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
                       value={nomineeContact}
                       onChange={(e) => setNomineeContact(e.target.value)}
                       placeholder="nominee@example.com"
-                      className="bg-paper text-midnight-mouth font-[var(--font-inter)] text-[13px] rounded-[10px] px-3 py-2 min-h-[38px] border border-midnight-mouth/12"
+                      className="bg-paper text-midnight-mouth font-[var(--font-inter)] text-[16px] sm:text-[13px] rounded-[10px] px-3 py-2 min-h-[38px] border border-midnight-mouth/12"
                     />
                   </div>
                 </div>
@@ -857,7 +857,7 @@ export function LegalCenterPage({ activeTab, onNavigate }: LegalCenterPageProps)
                   value={details}
                   onChange={(e) => setDetails(e.target.value)}
                   placeholder="Describe the data, correction, erasure, opt-out, or grievance you are submitting..."
-                  className="bg-paper text-midnight-mouth font-[var(--font-inter)] text-[13.5px] rounded-[12px] p-3.5 border border-midnight-mouth/12"
+                  className="bg-paper text-midnight-mouth font-[var(--font-inter)] text-[16px] sm:text-[13.5px] rounded-[12px] p-3.5 border border-midnight-mouth/12"
                 />
               </div>
 

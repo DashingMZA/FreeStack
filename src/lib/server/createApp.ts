@@ -10,19 +10,11 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { z } from 'zod';
 import type {
   Category,
-  LearningDifficulty,
-  LearningFormat,
+  CategorySlug,
   Offer,
   OutdatedReport,
-  PricingModel,
-  RequirementState,
-  ResourceType,
-  SortOption,
   SourceRegistry,
-  StudentAccessState,
-  VerificationStatus,
 } from '../../types/resource.ts';
-import type { AiModalityId } from '../ai/aiModelMetadata.ts';
 import { generateDataQualityReport } from '../validation/offerValidator.ts';
 import {
   escapeXml,
@@ -39,8 +31,16 @@ import {
   extractInlineCspHashes,
 } from './contentSecurityPolicy.ts';
 import { injectHtmlMeta, resolveRouteMeta } from './htmlMeta.ts';
+import { parseOffersQuery, toOffersApiPayload } from './offersQueryParams.ts';
+import { buildRouteBootstrap, runOffersListQuery, serializeRouteBootstrap } from './routeBootstrap.ts';
 import { OfferCatalogIndex } from './offerCatalogIndex.ts';
 import { buildHomeSsrAsideHtml, buildRouteSsrSnapshot } from './ssrSnapshot.ts';
+import {
+  LIST_PAGE_SIZE,
+  categoryPageCount,
+  categoryPagePath,
+  parseCategoryPagePath,
+} from '../data/pagination.ts';
 
 export interface CreateAppOptions {
   rootDir?: string;
@@ -174,182 +174,6 @@ export function createCookieGuardrailMiddleware(options: {
   };
 }
 
-const VALID_CATEGORY_SLUGS = [
-  'ai-ml',
-  'mcp',
-  'cloud-hosting',
-  'developer-tools',
-  'databases-backend',
-  'learning',
-  'student-benefits',
-  'apis-integrations',
-  'design-creative',
-  'security-networking',
-  'productivity-collaboration',
-] as const;
-
-const VALID_PRICING_VALUES = new Set<PricingModel>([
-  'completely_free',
-  'free_tier',
-  'free_credits',
-  'student_exclusive',
-  'open_source',
-  'free_learning_material',
-  'free_trial',
-  'freemium',
-]);
-
-const VALID_RESOURCE_TYPES = new Set<ResourceType>([
-  'software',
-  'ai_model',
-  'mcp_server',
-  'api',
-  'course',
-  'book',
-  'documentation',
-  'tutorial',
-  'roadmap',
-  'dataset',
-  'cloud_service',
-  'developer_tool',
-  'student_benefit',
-  'practice',
-  'other',
-]);
-
-const offersQuerySchema = z
-  .object({
-    q: z
-      .string()
-      .max(160)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    category: z.enum([...VALID_CATEGORY_SLUGS, 'all'] as const).optional(),
-    type: z
-      .string()
-      .max(80)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    typeGroup: z
-      .string()
-      .max(80)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    resourceType: z
-      .string()
-      .max(80)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    subcategory: z
-      .string()
-      .max(120)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    subtype: z
-      .string()
-      .max(100)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    card: z.enum(['not_required', 'required', 'conditional', 'unknown', 'all']).optional(),
-    pricing: z
-      .string()
-      .max(240)
-      .optional(),
-    student: z
-      .enum(['true', 'false', '1', '0', 'all', 'eligible', 'exclusive', 'not_eligible', 'unknown'])
-      .optional(),
-    verify: z.enum(['all', 'exclusive', 'eligible', 'required', 'not_required']).optional(),
-    status: z
-      .enum(['all', 'verified', 'needs_review', 'expired', 'unavailable', 'unverified'])
-      .optional(),
-    region: z
-      .string()
-      .max(80)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    official: z.enum(['1', '0', 'true', 'false', 'all']).optional(),
-    scope: z
-      .string()
-      .max(40)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    lang: z
-      .string()
-      .max(40)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    os: z
-      .string()
-      .max(40)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    modality: z
-      .string()
-      .max(40)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    ctx: z
-      .string()
-      .max(40)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    format: z
-      .string()
-      .max(40)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    difficulty: z
-      .string()
-      .max(40)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    topic: z
-      .string()
-      .max(100)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    language: z
-      .string()
-      .max(60)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    learningOnly: z.enum(['1', '0', 'true', 'false']).optional(),
-    slugs: z
-      .string()
-      .max(4096)
-      .transform((v) => stripControlChars(v).trim())
-      .optional(),
-    fields: z.enum(['card', 'full']).optional(),
-    facets: z.enum(['1', '0', 'true', 'false']).optional(),
-    sort: z
-      .enum([
-        'relevance',
-        'use_case',
-        'context_desc',
-        'recently_added',
-        'recently_verified',
-        'name_asc',
-        'verified',
-        'newest',
-        'alphabetical',
-      ])
-      .optional(),
-    limit: z
-      .string()
-      .regex(/^\d+$/)
-      .transform((v) => Number.parseInt(v, 10))
-      .refine((n) => n >= 1 && n <= 100, { message: 'limit must be between 1 and 100' })
-      .optional(),
-    offset: z
-      .string()
-      .regex(/^\d+$/)
-      .transform((v) => Number.parseInt(v, 10))
-      .refine((n) => n >= 0 && n <= 20000, { message: 'offset must be between 0 and 20000' })
-      .optional(),
-  })
-  .strict();
-
-const reportBodySchema = z
   .object({
     offerSlug: z
       .string()
@@ -487,7 +311,6 @@ function buildSitemapXml(
     '/privacy',
     '/privacy-requests',
     '/terms',
-    '/design-system',
   ];
   const isIsoDate = (value: string | undefined): value is string =>
     typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -509,6 +332,13 @@ function buildSitemapXml(
     .filter((c) => /^[a-z0-9-]+$/.test(c.slug))
     .map((c) => ({ path: `/category/${encodeURIComponent(c.slug)}`, slug: c.slug }));
 
+  // Offers per category drive the crawlable page count for `/category/:slug/page/:n`.
+  const categoryOfferCounts = new Map<string, number>();
+  for (const o of offers) {
+    const slug = o.classification.category;
+    categoryOfferCounts.set(slug, (categoryOfferCounts.get(slug) ?? 0) + 1);
+  }
+
   const urls: string[] = [];
   for (const route of staticRoutes) {
     const lastmod = latestUpdate ? `<lastmod>${escapeXml(latestUpdate)}</lastmod>` : '';
@@ -518,6 +348,11 @@ function buildSitemapXml(
     const updated = categoryLastmod.get(slug) ?? latestUpdate;
     const lastmod = updated ? `<lastmod>${escapeXml(updated)}</lastmod>` : '';
     urls.push(`  <url><loc>${escapeXml(`${cleanSiteUrl}${path}`)}</loc>${lastmod}</url>`);
+    const pageCount = categoryPageCount(categoryOfferCounts.get(slug) ?? 0);
+    for (let page = 2; page <= pageCount; page += 1) {
+      const pageLoc = escapeXml(`${cleanSiteUrl}${categoryPagePath(slug, page)}`);
+      urls.push(`  <url><loc>${pageLoc}</loc>${lastmod}</url>`);
+    }
   }
 
   for (const o of offers) {
@@ -611,10 +446,18 @@ export function createApp(options: CreateAppOptions) {
         'Bytespider',
         'Meta-ExternalAgent',
       ];
-      const botBlocks = aiBots.flatMap((bot) => [`User-agent: ${bot}`, 'Allow: /', '']);
+      const botBlocks = aiBots.flatMap((bot) => [
+        `User-agent: ${bot}`,
+        'Allow: /',
+        'Content-Signal: search=yes, ai-input=yes, ai-train=no',
+        '',
+      ]);
+      // Content-Signal is scoped per user-agent group: a bot with its own group never
+      // reads the `*` group, so the directive is repeated in every group.
       txt = [
         'User-agent: *',
         'Allow: /',
+        'Content-Signal: search=yes, ai-input=yes, ai-train=no',
         '',
         ...botBlocks,
         `Sitemap: ${origin}/sitemap.xml`,
@@ -680,6 +523,41 @@ export function createApp(options: CreateAppOptions) {
         })),
       });
       cachedAiCatalogByOrigin.set(origin, json);
+    }
+    return json;
+  };
+
+  const cachedArdByOrigin = new Map<string, string>();
+  /**
+   * ARD (Agentic Resource Discovery) manifest — the ARD-v0.91 shape Lighthouse validates.
+   * Requirements: a root `entries` array, and per entry `identifier` (domain-anchored
+   * `urn:air:` URN), `displayName`, `type` (IANA media type), exactly one of `url`/`data`,
+   * plus 2-5 `representativeQueries` (a warning, not an error, when absent).
+   */
+  const getArdManifestJson = (origin: string): string => {
+    let json = cachedArdByOrigin.get(origin);
+    if (!json) {
+      json = JSON.stringify({
+        specVersion: '1.0',
+        entries: [
+          {
+            identifier: 'urn:air:freestack.ai.studio:catalog',
+            displayName: 'FreeStack Free Developer Resource Catalog',
+            type: 'application/ai-catalog+json',
+            url: `${origin}/.well-known/ai-catalog.json`,
+            description: `Machine-readable catalog of ${offers.length.toLocaleString('en-US')} verified free developer resources across ${categories.length} categories, including quota limits, payment card requirements, and official HTTPS documentation sources.`,
+            capabilities: ['CategoryBrowse', 'OfferSearch', 'PricingModelFilter', 'PaymentCardRules'],
+            representativeQueries: [
+              'free AI model APIs that do not require a credit card',
+              'free MCP servers I can run locally',
+              'free cloud hosting tiers with no upfront payment',
+              'free developer tools and student packs',
+              'free coding courses and learning resources',
+            ],
+          },
+        ],
+      });
+      cachedArdByOrigin.set(origin, json);
     }
     return json;
   };
@@ -917,7 +795,9 @@ export function createApp(options: CreateAppOptions) {
 
     const lower = decodedPath.toLowerCase();
     const isAllowedWellKnown =
-      lower === '/.well-known/security.txt' || lower === '/.well-known/ai-catalog.json';
+      lower === '/.well-known/security.txt' ||
+      lower === '/.well-known/ai-catalog.json' ||
+      lower === '/.well-known/ard.json';
     const isViteDevDep = !isProd && lower.startsWith('/node_modules/.vite/');
     const isViteDevDataImport =
       !isProd &&
@@ -1071,148 +951,16 @@ export function createApp(options: CreateAppOptions) {
   });
 
   app.get('/api/offers', (req, res) => {
-    const parsed = offersQuerySchema.safeParse(req.query);
-    if (!parsed.success) {
+    const parsed = parseOffersQuery(req.query as Record<string, unknown>);
+    if (!parsed.ok) {
       res.status(400).json({
-        error: 'Invalid query parameters',
-        issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+        error: parsed.error,
+        ...(parsed.issues ? { issues: parsed.issues } : {}),
       });
       return;
     }
 
-    const {
-      q,
-      category,
-      type,
-      typeGroup,
-      resourceType,
-      subcategory,
-      subtype,
-      card,
-      pricing,
-      student,
-      verify,
-      status,
-      region,
-      official,
-      scope,
-      lang,
-      os,
-      modality,
-      ctx,
-      format,
-      difficulty,
-      topic,
-      language,
-      learningOnly,
-      slugs,
-      fields = 'card',
-      facets,
-      sort,
-      limit = 24,
-      offset = 0,
-    } = parsed.data;
-
-    let pricingModels: PricingModel[] = [];
-    if (pricing) {
-      const split = pricing.split(',').map((s) => s.trim()).filter(Boolean);
-      for (const item of split) {
-        if (!VALID_PRICING_VALUES.has(item as PricingModel)) {
-          res.status(400).json({ error: `Invalid pricing model filter: ${item}` });
-          return;
-        }
-        pricingModels.push(item as PricingModel);
-      }
-    }
-
-    let resolvedResourceType: ResourceType | 'all' = 'all';
-    let resolvedTypeGroup = typeGroup ?? 'all';
-    if (resourceType && resourceType !== 'all') {
-      if (VALID_RESOURCE_TYPES.has(resourceType as ResourceType)) {
-        resolvedResourceType = resourceType as ResourceType;
-      } else {
-        res.status(400).json({ error: `Invalid resourceType filter: ${resourceType}` });
-        return;
-      }
-    } else if (type && type !== 'all') {
-      if (VALID_RESOURCE_TYPES.has(type as ResourceType) && (!category || category === 'all')) {
-        resolvedResourceType = type as ResourceType;
-      } else {
-        resolvedTypeGroup = type;
-      }
-    }
-
-    let sortBy: SortOption | undefined;
-    if (sort === 'verified' || sort === 'recently_verified') sortBy = 'recently_verified';
-    else if (sort === 'newest' || sort === 'recently_added') sortBy = 'recently_added';
-    else if (sort === 'alphabetical' || sort === 'name_asc') sortBy = 'name_asc';
-    else if (sort === 'use_case' || sort === 'context_desc' || sort === 'relevance') sortBy = sort;
-
-    const normalizedCard: RequirementState | 'all' =
-      card === 'not_required' || card === 'required' || card === 'unknown' ? card : 'all';
-
-    let normalizedStudent: StudentAccessState | 'all' | '1' = 'all';
-    if (student === 'true') normalizedStudent = 'exclusive';
-    else if (student === '1') normalizedStudent = '1';
-    else if (
-      student === 'eligible' ||
-      student === 'exclusive' ||
-      student === 'not_eligible' ||
-      student === 'unknown'
-    ) {
-      normalizedStudent = student;
-    }
-
-    const slugList = slugs
-      ? slugs
-          .split(',')
-          .map((s) => s.trim())
-          .filter((s) => /^[a-z0-9-]{1,120}$/.test(s))
-          .slice(0, 100)
-      : undefined;
-
-    const result = catalogIndex.query({
-      q: q ?? '',
-      category: category ?? 'all',
-      type: resolvedTypeGroup,
-      typeGroup: resolvedTypeGroup,
-      resourceType: resolvedResourceType,
-      subcategory: subcategory ?? 'all',
-      subtype: subtype ?? 'all',
-      card: normalizedCard,
-      pricing: pricingModels,
-      student: normalizedStudent,
-      verify: verify ?? 'all',
-      status: (status as VerificationStatus | 'all') ?? 'all',
-      region: region ?? 'all',
-      official: official === '1' || official === 'true',
-      scope: scope ?? 'all',
-      lang: lang ?? 'all',
-      os: os ?? 'all',
-      modality: (modality as AiModalityId | 'all') ?? 'all',
-      ctx: ctx ?? 'all',
-      format: (format as LearningFormat | 'all') ?? 'all',
-      difficulty: (difficulty as LearningDifficulty | 'all') ?? 'all',
-      topic: topic ?? 'all',
-      language: language ?? 'all',
-      learningOnly: learningOnly === '1' || learningOnly === 'true',
-      slugs: slugList,
-      sort: sortBy,
-      limit,
-      offset,
-      fields,
-      includeFacets: facets === '1' || facets === 'true',
-    });
-
-    const payload = JSON.stringify({
-      count: result.count,
-      total: result.total,
-      limit: result.limit,
-      offset: result.offset,
-      hasMore: result.offset + result.count < result.total,
-      items: result.items,
-      ...(result.facets ? { facets: result.facets } : {}),
-    });
+    const payload = JSON.stringify(toOffersApiPayload(catalogIndex.query(parsed.options)));
 
     sendCompressedPayload(req, res, 'application/json; charset=utf-8', payload, {
       cacheControl: 'public, max-age=300, stale-while-revalidate=86400',
@@ -1481,6 +1229,19 @@ export function createApp(options: CreateAppOptions) {
     );
   });
 
+  app.get('/.well-known/ard.json', (req, res) => {
+    const effectiveOrigin = resolveRequestSiteUrl(req);
+    // CORS is required for agent/registry consumers to read the manifest cross-origin.
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    sendCompressedPayload(
+      req,
+      res,
+      'application/json; charset=utf-8',
+      getArdManifestJson(effectiveOrigin),
+      { cacheControl: 'public, max-age=3600' }
+    );
+  });
+
   app.get('/sitemap.xml', (req, res) => {
     const effectiveOrigin = resolveRequestSiteUrl(req);
     sendCompressedPayload(req, res, 'application/xml; charset=utf-8', getSitemapXml(effectiveOrigin), {
@@ -1682,12 +1443,38 @@ export function createApp(options: CreateAppOptions) {
         catalogIndex.fullOffers
       );
 
+      // Inline the route's own data so the client's first render paints real content instead
+      // of a skeleton, which is what produced the offer/category layout shift. Only emitted
+      // for query-less URLs: the payload is keyed to the client's default query string, and
+      // those are the only URLs served from the cache and linked canonically.
+      let routeDataJson: string | null = null;
+      if (!hasQuery) {
+        const bootstrap = buildRouteBootstrap({ pathname, offerBySlug, catalogIndex });
+        if (bootstrap) routeDataJson = serializeRouteBootstrap(bootstrap);
+      }
+
+      // Crawlable page window: the same relevance-ordered slice the client renders for
+      // this page number, so the SSR `<a href>` list and the visible grid agree.
+      let pageOffers: Offer[] | undefined;
+      if (!hasQuery) {
+        const categoryLocation = parseCategoryPagePath(pathname);
+        if (categoryLocation && categoryBySlug.has(categoryLocation.slug as CategorySlug)) {
+          const window = runOffersListQuery(catalogIndex, {
+            queryString: `category=${categoryLocation.slug}&sort=relevance`,
+            limit: LIST_PAGE_SIZE,
+            offset: (Math.max(1, categoryLocation.page) - 1) * LIST_PAGE_SIZE,
+          });
+          if (window) pageOffers = window.items;
+        }
+      }
+
       const isHomeRoute = pathname === '/' || pathname === '';
       let renderedHtml: string;
       if (isHomeRoute && cachedHomeSsrBody) {
         renderedHtml = injectHtmlMeta(cachedTemplateHtml, meta, cachedHomeSsrBody, {
           isHomeSsr: true,
           ssrAsideHtml: cachedHomeSsrAside,
+          ...(routeDataJson ? { routeDataJson } : {}),
         });
       } else {
         const ssrSnapshot = buildRouteSsrSnapshot({
@@ -1697,10 +1484,12 @@ export function createApp(options: CreateAppOptions) {
           offerBySlug,
           categoryBySlug,
           categoryCounts: catalogIndex.categoryCounts,
+          ...(pageOffers ? { pageOffers } : {}),
         });
-        renderedHtml = injectHtmlMeta(cachedTemplateHtml, meta, ssrSnapshot);
+        renderedHtml = injectHtmlMeta(cachedTemplateHtml, meta, ssrSnapshot, {
+          ...(routeDataJson ? { routeDataJson } : {}),
+        });
       }
-
       const rawBuf = Buffer.from(renderedHtml, 'utf-8');
       const inlineHashes = extractInlineCspHashes(renderedHtml);
       const csp = buildContentSecurityPolicy({
@@ -1761,6 +1550,22 @@ export function createApp(options: CreateAppOptions) {
     }
 
     app.get('*', (req, res) => {
+      // Duplicate-URL guard: page routes are canonical WITHOUT a trailing slash, so
+      // `/offer/x/` and `/explore/` must 301 rather than serve a second indexable copy.
+      if (req.path.length > 1 && req.path.endsWith('/')) {
+        const search = req.originalUrl.slice(req.path.length);
+        res.redirect(301, `${req.path.replace(/\/+$/, '')}${search}`);
+        return;
+      }
+
+      // `/page/1` duplicates the category hub, which is the page-1 canonical.
+      const pageOneMatch = /^(\/category\/[a-z0-9-]{1,80})\/page\/1$/.exec(req.path);
+      if (pageOneMatch) {
+        const search = req.originalUrl.slice(req.path.length);
+        res.redirect(301, `${pageOneMatch[1]}${search}`);
+        return;
+      }
+
       const hasQuery = Object.keys(req.query).length > 0;
       const effectiveOrigin = resolveRequestSiteUrl(req);
       const entry = hasQuery

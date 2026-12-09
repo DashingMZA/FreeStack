@@ -5,6 +5,11 @@ import {
   safeJsonLdSerialize,
 } from './securityUtils.ts';
 import { EDITORIAL_POLICY } from '../verification/editorialPolicy.ts';
+import {
+  categoryPageCount,
+  categoryPagePath,
+  parseCategoryPagePath,
+} from '../data/pagination.ts';
 
 export interface RouteMetaResult {
   status: 200 | 404;
@@ -13,6 +18,10 @@ export interface RouteMetaResult {
   canonicalUrl: string;
   robots: 'index, follow' | 'noindex, follow';
   jsonLd: Record<string, unknown> | null;
+  /** `<link rel="prev">` target for paginated collection pages. */
+  prevUrl?: string;
+  /** `<link rel="next">` target for paginated collection pages. */
+  nextUrl?: string;
 }
 
 const STATIC_ROUTES: Record<string, { title: string; description: string; noindex?: boolean }> = {
@@ -77,7 +86,28 @@ const STATIC_ROUTES: Record<string, { title: string; description: string; noinde
     title: 'FreeStack UI Design System & Tokens — FreeStack',
     description:
       'Explore the color tokens, typography scale, accessible focus styles, and tactile card primitives powering the FreeStack directory.',
+    // Internal style reference: real page but thin prose, so it must not compete in the index.
+    noindex: true,
   },
+};
+
+/**
+ * schema.org `applicationCategory` only accepts a fixed vocabulary; the internal
+ * category slugs are not valid values (they previously produced an invalid
+ * SoftwareApplication node). Map each catalog category to the closest accepted term.
+ */
+const SCHEMA_APPLICATION_CATEGORY: Record<string, string> = {
+  'ai-ml': 'DeveloperApplication',
+  mcp: 'DeveloperApplication',
+  'cloud-hosting': 'DeveloperApplication',
+  'developer-tools': 'DeveloperApplication',
+  'databases-backend': 'DeveloperApplication',
+  'apis-integrations': 'DeveloperApplication',
+  'security-networking': 'SecurityApplication',
+  'design-creative': 'DesignApplication',
+  learning: 'EducationalApplication',
+  'student-benefits': 'EducationalApplication',
+  'productivity-collaboration': 'BusinessApplication',
 };
 
 function clampText(input: string, maxLen: number): string {
@@ -176,17 +206,12 @@ export function resolveRouteMeta(
                   name: 'FreeStack',
                   url: `${cleanSiteUrl}/`,
                   description: spec.description,
-                  potentialAction: {
-                    '@type': 'SearchAction',
-                    target: `${cleanSiteUrl}/search?q={search_term_string}`,
-                    'query-input': 'required name=search_term_string',
-                  },
                 },
                 {
                   '@type': 'Organization',
                   name: 'FreeStack',
                   url: `${cleanSiteUrl}/`,
-                  logo: `${cleanSiteUrl}/favicon.svg`,
+                  logo: `${cleanSiteUrl}/og-image.png`,
                 },
               ],
             }
@@ -208,51 +233,74 @@ export function resolveRouteMeta(
     };
   }
 
-  if (normalizedPath.startsWith('/category/')) {
-    const slug = normalizedPath.slice('/category/'.length);
-    if (/^[a-z0-9-]{1,80}$/.test(slug)) {
-      const cat = Map.prototype.get.call(categoryBySlug, slug) as Category | undefined;
-      if (cat) {
-        const canonicalUrl = `${cleanSiteUrl}/category/${encodeURIComponent(cat.slug)}`;
+  const categoryLocation = parseCategoryPagePath(normalizedPath);
+  if (categoryLocation) {
+    const cat = Map.prototype.get.call(categoryBySlug, categoryLocation.slug) as Category | undefined;
+    if (cat) {
+      const itemCount =
+        offers?.filter((o) => o.classification.category === cat.slug).length ?? 0;
+      const totalPages = categoryPageCount(itemCount);
+      if (categoryLocation.page <= totalPages) {
+        const page = categoryLocation.page;
+        const canonicalUrl = `${cleanSiteUrl}${categoryPagePath(cat.slug, page)}`;
         const categorySuffix =
           cat.name.length <= 16
             ? ' — Free Developer Tools | FreeStack'
             : ' — Free Tools | FreeStack';
-        const title = buildClampedTitle(cat.name, categorySuffix, 60);
-        const itemCount = offers?.filter((o) => o.classification.category === cat.slug).length;
+        const title =
+          page <= 1
+            ? buildClampedTitle(cat.name, categorySuffix, 60)
+            : buildClampedTitle(`${cat.name} — Page ${page}`, ' of Free Tools | FreeStack', 60);
         const description = clampText(
-          `${cat.description} Compare verified free ${cat.name.toLowerCase()} quotas, card rules, and official sources on FreeStack.`,
+          page <= 1
+            ? `${cat.description} Compare verified free ${cat.name.toLowerCase()} quotas, card rules, and official sources on FreeStack.`
+            : `${cat.description} Page ${page} of ${totalPages} listing verified free ${cat.name.toLowerCase()} tools, quotas, card rules, and official sources on FreeStack.`,
           156
         );
+        const breadcrumb: Array<Record<string, unknown>> = [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanSiteUrl}/` },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'All Categories',
+            item: `${cleanSiteUrl}/categories`,
+          },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: page <= 1 ? cat.name : `${cat.name} — Page 1`,
+            item: `${cleanSiteUrl}${categoryPagePath(cat.slug, 1)}`,
+          },
+        ];
+        if (page > 1) {
+          breadcrumb.push({
+            '@type': 'ListItem',
+            position: 4,
+            name: `${cat.name} — Page ${page}`,
+            item: canonicalUrl,
+          });
+        }
         return {
           status: 200,
           title,
           description,
           canonicalUrl,
           robots: hasQueryParams ? 'noindex, follow' : 'index, follow',
+          ...(page > 1 ? { prevUrl: `${cleanSiteUrl}${categoryPagePath(cat.slug, page - 1)}` } : {}),
+          ...(page < totalPages
+            ? { nextUrl: `${cleanSiteUrl}${categoryPagePath(cat.slug, page + 1)}` }
+            : {}),
           jsonLd: {
             '@context': 'https://schema.org',
             '@graph': [
               {
                 '@type': 'CollectionPage',
-                name: `${cat.name} — FreeStack`,
+                name: page <= 1 ? `${cat.name} — FreeStack` : `${cat.name} — Page ${page} — FreeStack`,
                 description,
                 url: canonicalUrl,
-                ...(typeof itemCount === 'number' ? { numberOfItems: itemCount } : {}),
+                numberOfItems: itemCount,
               },
-              {
-                '@type': 'BreadcrumbList',
-                itemListElement: [
-                  { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanSiteUrl}/` },
-                  {
-                    '@type': 'ListItem',
-                    position: 2,
-                    name: 'All Categories',
-                    item: `${cleanSiteUrl}/categories`,
-                  },
-                  { '@type': 'ListItem', position: 3, name: cat.name, item: canonicalUrl },
-                ],
-              },
+              { '@type': 'BreadcrumbList', itemListElement: breadcrumb },
             ],
           },
         };
@@ -290,7 +338,9 @@ export function resolveRouteMeta(
               {
                 '@type': 'SoftwareApplication',
                 name: offer.identity.name,
-                applicationCategory: offer.classification.category,
+                applicationCategory:
+                  SCHEMA_APPLICATION_CATEGORY[offer.classification.category] ??
+                  'DeveloperApplication',
                 operatingSystem: 'Web, Cross-platform',
                 description,
                 url: canonicalUrl,
@@ -302,6 +352,8 @@ export function resolveRouteMeta(
                   '@type': 'Offer',
                   price: '0',
                   priceCurrency: 'USD',
+                  availability: 'https://schema.org/InStock',
+                  url: canonicalUrl,
                 },
                 ...(lastVerified ? { dateModified: lastVerified } : {}),
               },
@@ -346,6 +398,8 @@ export function resolveRouteMeta(
 export interface InjectHtmlMetaOptions {
   isHomeSsr?: boolean;
   ssrAsideHtml?: string;
+  /** Serialized route bootstrap JSON, embedded so the client's first render has data. */
+  routeDataJson?: string;
 }
 
 export function injectHtmlMeta(
@@ -405,9 +459,22 @@ export function injectHtmlMeta(
 
   const extraTags = [`<meta name="robots" content="${safeRobotsAttr}" />`];
 
+  // Primary ARD discovery: the manifest is also served at /.well-known/ard.json.
+  if (!/rel="ard"/i.test(html)) {
+    extraTags.push('<link rel="ard" href="/.well-known/ard.json" />');
+  }
+
   if (meta.canonicalUrl) {
     extraTags.unshift(`<link rel="canonical" href="${safeCanonicalAttr}" />`);
     extraTags.push(`<meta property="og:url" content="${safeCanonicalAttr}" />`);
+  }
+
+  // Paginated collections advertise their neighbours so crawlers can walk the sequence.
+  if (meta.prevUrl) {
+    extraTags.push(`<link rel="prev" href="${escapeHtmlAttr(meta.prevUrl)}" />`);
+  }
+  if (meta.nextUrl) {
+    extraTags.push(`<link rel="next" href="${escapeHtmlAttr(meta.nextUrl)}" />`);
   }
 
   if (!/property="og:site_name"/i.test(html)) {
@@ -446,6 +513,15 @@ export function injectHtmlMeta(
       ? `<div id="root" data-freestack-home-ssr="true">${ssrBodyHtml}</div>${options.ssrAsideHtml ?? ''}`
       : `<div id="root">${ssrBodyHtml}</div>`;
     html = html.replace('<div id="root"></div>', () => rootReplacement);
+  }
+
+  if (options?.routeDataJson) {
+    // Inserted before the deferred module bundle, so the payload is parsed before React mounts.
+    html = html.replace(
+      '</body>',
+      () =>
+        `  <script type="application/json" id="freestack-route-data">${options.routeDataJson}</script>\n</body>`
+    );
   }
 
   return html;

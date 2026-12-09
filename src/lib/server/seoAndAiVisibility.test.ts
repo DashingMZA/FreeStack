@@ -77,6 +77,10 @@ describe('On-Page SEO, SSR Crawlability & AI Visibility', () => {
       '/terms',
       '/design-system',
       ...CATEGORIES.map((c) => `/category/${c.slug}`),
+      '/category/mcp/page/2',
+      '/category/mcp/page/97',
+      '/category/apis-integrations/page/47',
+      '/category/ai-ml/page/2',
       ...ALL_OFFERS.slice(0, 30).map((o) => `/offer/${o.identity.slug}`),
     ];
 
@@ -86,7 +90,8 @@ describe('On-Page SEO, SSR Crawlability & AI Visibility', () => {
         false,
         'https://freestack.ai.studio',
         offerBySlug,
-        categoryBySlug
+        categoryBySlug,
+        ALL_OFFERS
       );
       assert.equal(meta.status, 200, `Expected 200 for ${route}`);
       assert.ok(
@@ -102,6 +107,17 @@ describe('On-Page SEO, SSR Crawlability & AI Visibility', () => {
         `Canonical for ${route} should use https://freestack.ai.studio`
       );
     }
+  });
+
+  it('keeps the thin internal design-system page out of the index', () => {
+    const meta = resolveRouteMeta(
+      '/design-system',
+      false,
+      'https://freestack.ai.studio',
+      offerBySlug,
+      categoryBySlug
+    );
+    assert.equal(meta.robots, 'noindex, follow');
   });
 
   it('never truncates an offer title with an ellipsis and never doubles the word Free', () => {
@@ -324,6 +340,7 @@ describe('On-Page SEO, SSR Crawlability & AI Visibility', () => {
       '/terms',
       '/category/ai-ml',
       '/category/mcp',
+      '/category/mcp/page/2',
       `/offer/${ALL_OFFERS[0].identity.slug}`,
     ];
 
@@ -424,7 +441,13 @@ describe('On-Page SEO, SSR Crawlability & AI Visibility', () => {
       html.includes('<meta name="twitter:image" content="https://freestack.ai.studio/og-image.png" />')
     );
     assert.ok(html.includes('application/ld+json'));
-    assert.ok(html.includes('SearchAction'));
+    // Google retired the sitelinks searchbox, and /search is noindex, so the
+    // SearchAction markup no longer has a valid target.
+    assert.ok(!html.includes('SearchAction'));
+    assert.ok(
+      html.includes('<link rel="ard" href="/.well-known/ard.json" />'),
+      'Every page should advertise the ARD manifest'
+    );
     assert.ok(html.includes('<h1>Find more. Spend less. Build anything.</h1>'));
     assert.ok(html.includes('alt="FreeStack verified free developer directory logo"'));
   });
@@ -499,6 +522,10 @@ describe('On-Page SEO, SSR Crawlability & AI Visibility', () => {
         assert.ok(txt.includes(`User-agent: ${bot}`), `Missing explicit rule for ${bot}`);
       }
       assert.ok(txt.includes('Sitemap: https://freestack.ai.studio/sitemap.xml'));
+      assert.ok(
+        (txt.match(/Content-Signal: search=yes, ai-input=yes, ai-train=no/g) ?? []).length >= 16,
+        'Content-Signal must be declared in the wildcard group and every named bot group'
+      );
 
       const llmsRes = await fetch(`${baseUrl}/llms.txt`, {
         headers: { 'X-Forwarded-Host': 'freestack.ai.studio' },
@@ -585,7 +612,72 @@ describe('On-Page SEO, SSR Crawlability & AI Visibility', () => {
       assert.equal(res.headers.get('location'), '/');
     });
 
-    it('includes /design-system and lastmod on core and category sitemap entries', async () => {
+    it('inlines the route data payload so the first client render has content', async () => {
+      const headers = { 'X-Forwarded-Host': 'freestack.ai.studio' };
+      const offerSlug = ALL_OFFERS[0].identity.slug;
+
+      const offerRes = await fetch(`${baseUrl}/offer/${offerSlug}`, { headers });
+      assert.equal(offerRes.status, 200);
+      const offerHtml = await offerRes.text();
+      const offerPayloadMatch = /<script type="application\/json" id="freestack-route-data">([\s\S]*?)<\/script>/.exec(
+        offerHtml
+      );
+      assert.ok(offerPayloadMatch, 'Offer HTML must carry the inlined route data payload');
+      const offerPayload = JSON.parse(offerPayloadMatch[1]) as {
+        type: string;
+        path: string;
+        data: { offer: { identity: { slug: string } }; related: unknown[] };
+      };
+      assert.equal(offerPayload.type, 'offer-detail');
+      assert.equal(offerPayload.path, `/offer/${offerSlug}`);
+      assert.equal(offerPayload.data.offer.identity.slug, offerSlug);
+      assert.ok(Array.isArray(offerPayload.data.related));
+
+      // Payload must match the API response byte-for-byte so hydration cannot diverge.
+      const apiRes = await fetch(`${baseUrl}/api/offers/${offerSlug}`, { headers });
+      assert.equal(apiRes.status, 200);
+      assert.deepEqual(offerPayload.data, await apiRes.json());
+
+      const categoryRes = await fetch(`${baseUrl}/category/mcp`, { headers });
+      assert.equal(categoryRes.status, 200);
+      const categoryHtml = await categoryRes.text();
+      const categoryPayloadMatch =
+        /<script type="application\/json" id="freestack-route-data">([\s\S]*?)<\/script>/.exec(
+          categoryHtml
+        );
+      assert.ok(categoryPayloadMatch, 'Category HTML must carry the inlined route data payload');
+      const categoryPayload = JSON.parse(categoryPayloadMatch[1]) as {
+        type: string;
+        queryString: string;
+        firstPageKey: string;
+        data: { items: unknown[]; total: number };
+      };
+      assert.equal(categoryPayload.type, 'offers-list');
+      assert.equal(categoryPayload.queryString, 'category=mcp&sort=relevance');
+      assert.equal(
+        categoryPayload.firstPageKey,
+        'category=mcp&sort=relevance&limit=24&offset=0&facets=1'
+      );
+      assert.ok(categoryPayload.data.items.length > 0);
+
+      const listApiRes = await fetch(
+        `${baseUrl}/api/offers?${categoryPayload.firstPageKey}`,
+        { headers }
+      );
+      assert.equal(listApiRes.status, 200);
+      assert.deepEqual(categoryPayload.data, await listApiRes.json());
+
+      // The payload must never be able to terminate its own script element.
+      assert.ok(!offerPayloadMatch[1].includes('<'));
+      assert.ok(!categoryPayloadMatch[1].includes('<'));
+
+      // Filtered URLs fall back to fetching, so no payload is emitted for them.
+      const filteredRes = await fetch(`${baseUrl}/category/mcp?sort=name_asc`, { headers });
+      const filteredHtml = await filteredRes.text();
+      assert.ok(!filteredHtml.includes('id="freestack-route-data"'));
+    });
+
+    it('includes lastmod on core and category sitemap entries but excludes noindex pages', async () => {
       const sitemapRes = await fetch(`${baseUrl}/sitemap.xml`, {
         headers: { 'X-Forwarded-Host': 'freestack.ai.studio' },
       });
@@ -594,7 +686,7 @@ describe('On-Page SEO, SSR Crawlability & AI Visibility', () => {
       const entries = xml.split('<url>').slice(1);
       const entryFor = (route: string) =>
         entries.find((e) => e.includes(`<loc>https://freestack.ai.studio${route}</loc>`));
-      for (const route of ['/', '/categories', '/design-system', '/category/ai-ml']) {
+      for (const route of ['/', '/categories', '/category/ai-ml']) {
         const entry = entryFor(route);
         assert.ok(entry, `Sitemap should contain ${route}`);
         assert.match(
@@ -602,6 +694,58 @@ describe('On-Page SEO, SSR Crawlability & AI Visibility', () => {
           /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/,
           `Sitemap entry for ${route} should carry lastmod`
         );
+      }
+      for (const route of ['/design-system', '/search', '/saved']) {
+        assert.ok(!entryFor(route), `Sitemap must not contain noindex route ${route}`);
+      }
+    });
+
+    it('serves a valid ARD manifest that Lighthouse can accept', async () => {
+      const headers = { 'X-Forwarded-Host': 'freestack.ai.studio' };
+      const res = await fetch(`${baseUrl}/.well-known/ard.json`, { headers });
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get('access-control-allow-origin'), '*');
+      assert.match(res.headers.get('content-type') ?? '', /application\/json/);
+
+      const manifest = (await res.json()) as {
+        specVersion: string;
+        entries: Array<Record<string, unknown>>;
+      };
+      assert.ok(Array.isArray(manifest.entries), 'ARD root must carry an entries array');
+      assert.ok(manifest.entries.length > 0);
+
+      // The URN grammar the ARD conformance suite enforces.
+      const URN_RE =
+        /^urn:air:[a-zA-Z0-9.-]+:(?:[a-zA-Z0-9.~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+(?::(?:[a-zA-Z0-9.~!$&'()+,;=@/-]|%[0-9a-fA-F]{2})+)?$/;
+
+      for (const entry of manifest.entries) {
+        assert.match(String(entry.identifier), URN_RE);
+        assert.equal(typeof entry.displayName, 'string');
+        assert.ok(
+          /^application\/[a-z0-9.+-]+$/.test(String(entry.type)),
+          `type must be an application/* media type, got ${String(entry.type)}`
+        );
+        const hasUrl = typeof entry.url === 'string';
+        const hasData = typeof entry.data === 'object' && entry.data !== null;
+        assert.equal(hasUrl !== hasData, true, 'Entry must define exactly one of url or data');
+        const queries = entry.representativeQueries;
+        assert.ok(Array.isArray(queries), 'representativeQueries prevents the 0.9 partial score');
+        assert.ok(queries.length >= 2 && queries.length <= 5);
+        assert.ok(queries.every((q) => typeof q === 'string' && q.length > 0));
+      }
+      assert.ok(!('collections' in manifest), 'top-level collections is deprecated in ARD');
+    });
+
+    it('301-redirects trailing-slash duplicates to the canonical no-slash URL', async () => {
+      for (const { from, to } of [
+        { from: '/explore/', to: '/explore' },
+        { from: `/offer/${ALL_OFFERS[0].identity.slug}/`, to: `/offer/${ALL_OFFERS[0].identity.slug}` },
+        { from: '/category/mcp/', to: '/category/mcp' },
+        { from: '/explore/?category=mcp', to: '/explore?category=mcp' },
+      ]) {
+        const res = await fetch(`${baseUrl}${from}`, { redirect: 'manual' });
+        assert.equal(res.status, 301, `${from} must 301 to its canonical form`);
+        assert.equal(res.headers.get('location'), to);
       }
     });
 
@@ -641,6 +785,160 @@ describe('On-Page SEO, SSR Crawlability & AI Visibility', () => {
       assert.ok(sitemapXml.includes('<urlset'));
       assert.ok(sitemapXml.includes('https://freestack.ai.studio/'));
       assert.ok(sitemapXml.includes('https://freestack.ai.studio/category/ai-ml'));
+    });
+
+    it('301-redirects /category/:slug/page/1 to the hub', async () => {
+      const res = await fetch(`${baseUrl}/category/mcp/page/1`, { redirect: 'manual' });
+      assert.equal(res.status, 301);
+      assert.equal(res.headers.get('location'), '/category/mcp');
+    });
+  });
+
+  describe('Crawlable category pagination', () => {
+    let server: Server;
+    let baseUrl: string;
+    const headers = { 'X-Forwarded-Host': 'freestack.ai.studio' };
+
+    before(async () => {
+      const prevAppUrl = process.env.APP_URL;
+      // Full catalog: category page depth depends on real per-category offer counts.
+      process.env.APP_URL = 'https://freestack-fallback.asia-east1.run.app';
+      const { app } = createApp({
+        isProduction: true,
+        offers: ALL_OFFERS,
+        categories: CATEGORIES,
+        sourceRegistry: SOURCE_REGISTRY,
+        enableRateLimits: false,
+      });
+      if (prevAppUrl !== undefined) process.env.APP_URL = prevAppUrl;
+      else delete process.env.APP_URL;
+
+      await new Promise<void>((resolve) => {
+        server = app.listen(0, '127.0.0.1', () => {
+          const addr = server.address();
+          if (addr && typeof addr === 'object') {
+            baseUrl = `http://127.0.0.1:${addr.port}`;
+          }
+          resolve();
+        });
+      });
+    });
+
+    after(async () => {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    });
+
+    it('links page 1 to page 2 with rel=next and a self-canonical hub URL', async () => {
+      const res = await fetch(`${baseUrl}/category/mcp`, { headers });
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      assert.ok(
+        html.includes('<link rel="canonical" href="https://freestack.ai.studio/category/mcp" />')
+      );
+      assert.ok(
+        html.includes('<link rel="next" href="https://freestack.ai.studio/category/mcp/page/2" />'),
+        'Page 1 must advertise page 2 so crawlers can walk the sequence'
+      );
+      assert.ok(html.includes('href="/category/mcp/page/2"'), 'Page 2 must be a real anchor');
+      assert.ok(html.includes('href="/category/mcp/page/97"'), 'Last page must be linked');
+    });
+
+    it('serves an indexable, self-canonical deep page with prev/next and its own offer window', async () => {
+      const res = await fetch(`${baseUrl}/category/mcp/page/2`, { headers });
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      assert.ok(html.includes('<meta name="robots" content="index, follow" />'));
+      assert.ok(
+        html.includes('<link rel="canonical" href="https://freestack.ai.studio/category/mcp/page/2" />')
+      );
+      assert.ok(
+        html.includes('<link rel="prev" href="https://freestack.ai.studio/category/mcp" />'),
+        'Page 2 prev must be the hub (page 1 canonical)'
+      );
+      assert.ok(
+        html.includes('<link rel="next" href="https://freestack.ai.studio/category/mcp/page/3" />')
+      );
+
+      const pageOffers = [...html.matchAll(/href="(\/offer\/[a-z0-9-]+)"/g)].map((m) => m[1]);
+      const unique = new Set(pageOffers);
+      assert.equal(
+        unique.size,
+        48,
+        `Page 2 should link exactly ${48} distinct offers, got ${unique.size}`
+      );
+      assert.equal(pageOffers.length, unique.size, 'Page 2 must not repeat an offer');
+
+      // The bootstrap payload must key the same offset the client page hook computes.
+      const payloadMatch =
+        /<script type="application\/json" id="freestack-route-data">([\s\S]*?)<\/script>/.exec(html);
+      assert.ok(payloadMatch, 'Deep pages inline their own page payload');
+      const payload = JSON.parse(payloadMatch[1]) as {
+        type: string;
+        queryString: string;
+        firstPageKey: string;
+        data: { items: Array<{ identity: { slug: string } }>; offset: number };
+      };
+      assert.equal(payload.type, 'offers-list');
+      assert.equal(payload.queryString, 'category=mcp&sort=relevance');
+      assert.equal(
+        payload.firstPageKey,
+        'category=mcp&sort=relevance&limit=48&offset=48&facets=1'
+      );
+      assert.equal(payload.data.offset, 48);
+      assert.equal(payload.data.items.length, 48);
+      assert.deepEqual(
+        payload.data.items.map((o) => o.identity.slug),
+        [...unique].map((href) => href.replace('/offer/', ''))
+      );
+    });
+
+    it('lists every category page in the sitemap and 404s past the last page', async () => {
+      const sitemapRes = await fetch(`${baseUrl}/sitemap.xml`, { headers });
+      const xml = await sitemapRes.text();
+      assert.ok(xml.includes('<loc>https://freestack.ai.studio/category/mcp/page/2</loc>'));
+      assert.ok(xml.includes('<loc>https://freestack.ai.studio/category/mcp/page/97</loc>'));
+      assert.ok(!xml.includes('/category/mcp/page/1</loc>'), 'Page 1 duplicates the hub');
+      assert.ok(!xml.includes('/category/mcp/page/98</loc>'), 'Sitemap must not invent pages');
+
+      const lastRes = await fetch(`${baseUrl}/category/mcp/page/97`, { headers });
+      assert.equal(lastRes.status, 200);
+      const lastHtml = await lastRes.text();
+      assert.ok(!lastHtml.includes('rel="next"'), 'The last page must not link forward');
+
+      const beyondRes = await fetch(`${baseUrl}/category/mcp/page/98`, { headers });
+      assert.equal(beyondRes.status, 404);
+      const beyondHtml = await beyondRes.text();
+      assert.ok(beyondHtml.includes('noindex, follow'));
+      assert.ok(!beyondHtml.includes('<link rel="canonical"'));
+    });
+
+    it('covers every offer in a category across its page window, once', async () => {
+      // Small category (3 pages) keeps the walk fast while still proving the windows
+      // are contiguous, non-overlapping, and complete.
+      const targetSlug = 'databases-backend';
+      const categoryOffers = ALL_OFFERS.filter((o) => o.classification.category === targetSlug);
+      assert.ok(categoryOffers.length > 48, 'Fixture must span more than one page');
+      const seen = new Set<string>();
+      const totalPages = Math.ceil(categoryOffers.length / 48);
+      for (let page = 1; page <= totalPages; page += 1) {
+        const res = await fetch(
+          `${baseUrl}${
+            page === 1
+              ? `/category/${targetSlug}`
+              : `/category/${targetSlug}/page/${page}`
+          }`,
+          { headers }
+        );
+        assert.equal(res.status, 200);
+        const html = await res.text();
+        for (const match of html.matchAll(/href="\/offer\/([a-z0-9-]+)"/g)) {
+          assert.ok(!seen.has(match[1]), `Offer ${match[1]} linked from two pages`);
+          seen.add(match[1]);
+        }
+      }
+      for (const offer of categoryOffers) {
+        assert.ok(seen.has(offer.identity.slug), `Offer ${offer.identity.slug} is not crawl-linked`);
+      }
     });
   });
 });

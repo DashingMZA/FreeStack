@@ -235,6 +235,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
                   onNavigate={onNavigate}
                   surface="paper"
                   wiggleIcon={idx % 2 === 0}
+                  priority={idx === 0}
                 />
               </div>
             ))}

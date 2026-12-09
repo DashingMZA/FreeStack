@@ -152,6 +152,70 @@ export function getCachedOfferDetail(slug: string): OfferDetailApiResponse | und
   return detailResponseCache.get(slug);
 }
 
+/**
+ * Server-inlined route bootstrap. The server embeds the exact payload the route would
+ * otherwise fetch, so the first client render can paint real content instead of a
+ * skeleton (which is what made offer/category pages shift layout while loading).
+ *
+ * Types only mirror the server module so no server code reaches the client bundle.
+ */
+export type RouteBootstrapPayload =
+  | { type: 'offer-detail'; path: string; data: OfferDetailApiResponse }
+  | {
+      type: 'offers-list';
+      path: string;
+      queryString: string;
+      firstPageKey: string;
+      data: OffersApiResponse;
+    };
+
+let pendingOffersBootstrap: Extract<RouteBootstrapPayload, { type: 'offers-list' }> | null = null;
+
+/** Seeds an offer detail response so `useOfferDetailQuery` resolves without a fetch. */
+export function primeOfferDetail(data: OfferDetailApiResponse): void {
+  if (!data?.offer?.identity?.slug) return;
+  detailResponseCache.set(data.offer.identity.slug, data);
+  registerClientOfferDetail(data.offer, data.related);
+}
+
+/**
+ * Seeds a list route's first page. `filterQueryString` is retained so a later navigation
+ * that lands on the same payload key still hits the cache after the pending slot is spent.
+ */
+export function setPendingOffersBootstrap(
+  payload: Extract<RouteBootstrapPayload, { type: 'offers-list' }>
+): void {
+  pendingOffersBootstrap = payload;
+}
+
+/**
+ * Returns the pending bootstrap payload when `firstPageKey` matches the key the hook
+ * computed for the route being rendered, otherwise `undefined` (the hook then fetches,
+ * i.e. the pre-bootstrap behaviour). Consumed at most once per key.
+ */
+export function takePendingOffersBootstrap(firstPageKey: string): OffersApiResponse | undefined {
+  const pending = pendingOffersBootstrap;
+  if (!pending || pending.firstPageKey !== firstPageKey) return undefined;
+  pendingOffersBootstrap = null;
+  queryResponseCache.set(firstPageKey, pending.data);
+  return pending.data;
+}
+
+/**
+ * Entry point used by `main.tsx` for the JSON blob the server inlined into the document.
+ */
+export function seedRouteBootstrap(payload: RouteBootstrapPayload): void {
+  if (!payload || typeof payload !== 'object') return;
+  if (payload.type === 'offer-detail') {
+    primeOfferDetail(payload.data);
+    return;
+  }
+  if (payload.type === 'offers-list') {
+    registerClientOffers(payload.data.items);
+    setPendingOffersBootstrap(payload);
+  }
+}
+
 export function isSaveDataEnabled(): boolean {
   if (typeof navigator === 'undefined') return false;
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })

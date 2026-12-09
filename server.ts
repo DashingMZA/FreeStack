@@ -10,6 +10,9 @@ import {
 import { createApp } from './src/lib/server/createApp.ts';
 import { injectHtmlMeta, resolveRouteMeta } from './src/lib/server/htmlMeta.ts';
 import { buildRouteSsrSnapshot } from './src/lib/server/ssrSnapshot.ts';
+import { runOffersListQuery } from './src/lib/server/routeBootstrap.ts';
+import { LIST_PAGE_SIZE, parseCategoryPagePath } from './src/lib/data/pagination.ts';
+import type { CategorySlug } from './src/types/resource.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT_DIR = process.cwd();
@@ -69,6 +72,16 @@ async function startServer() {
           categoryBySlug,
           catalogIndex.fullOffers
         );
+        const categoryLocation = parseCategoryPagePath(req.path);
+        let pageOffers;
+        if (categoryLocation && catalogIndex.categoryBySlug.has(categoryLocation.slug as CategorySlug)) {
+          const window = runOffersListQuery(catalogIndex, {
+            queryString: `category=${categoryLocation.slug}&sort=relevance`,
+            limit: LIST_PAGE_SIZE,
+            offset: (Math.max(1, categoryLocation.page) - 1) * LIST_PAGE_SIZE,
+          });
+          if (window) pageOffers = window.items;
+        }
         const ssrSnapshot = buildRouteSsrSnapshot({
           pathname: req.path,
           categories,
@@ -76,6 +89,7 @@ async function startServer() {
           offerBySlug,
           categoryBySlug,
           categoryCounts: catalogIndex.categoryCounts,
+          ...(pageOffers ? { pageOffers } : {}),
         });
         res.setHeader('Cache-Control', 'no-cache');
         res

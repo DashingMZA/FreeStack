@@ -15,6 +15,7 @@ import {
   getFullOfferBySlug,
   getOfferBySlug,
   getRelatedOffers,
+  takePendingOffersBootstrap,
   type OffersApiResponse,
 } from './resources';
 
@@ -49,17 +50,23 @@ export interface PaginatedOffersState {
 
 export function usePaginatedOffersQuery(
   filterQueryString: string,
-  pageSize = 24
+  pageSize = 24,
+  options?: { enabled?: boolean }
 ): PaginatedOffersState {
+  const enabled = options?.enabled ?? true;
   const firstPageKey = `${filterQueryString}${filterQueryString ? '&' : ''}limit=${pageSize}&offset=0&facets=1`;
-  const initialCached = getCachedOffersQuery(firstPageKey);
+  const initialCached = enabled
+    ? getCachedOffersQuery(firstPageKey) ?? takePendingOffersBootstrap(firstPageKey)
+    : undefined;
 
   const [items, setItems] = useState<Offer[]>(() => initialCached?.items ?? []);
   const [total, setTotal] = useState<number>(() => initialCached?.total ?? 0);
   const [facets, setFacets] = useState<OffersApiResponse['facets']>(
     () => initialCached?.facets
   );
-  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(() => !initialCached);
+  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(
+    () => enabled && !initialCached
+  );
   const [isTransitioning, setIsTransitioning] = useState<boolean>(false);
   const [isFetchingMore, setIsFetchingMore] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +76,7 @@ export function usePaginatedOffersQuery(
   activeFilterKeyRef.current = filterQueryString;
 
   useEffect(() => {
+    if (!enabled) return;
     const key = `${filterQueryString}${filterQueryString ? '&' : ''}limit=${pageSize}&offset=0&facets=1`;
     const cached = getCachedOffersQuery(key);
     if (cached) {
@@ -111,7 +119,7 @@ export function usePaginatedOffersQuery(
     return () => {
       controller.abort();
     };
-  }, [filterQueryString, pageSize, retryCounter]);
+  }, [filterQueryString, pageSize, retryCounter, enabled]);
 
   const loadMore = useCallback(() => {
     if (isFetchingMore || isTransitioning || items.length >= total) return;
@@ -166,6 +174,93 @@ export function usePaginatedOffersQuery(
     loadMore,
     retry,
   };
+}
+
+export interface OffersPageState {
+  items: Offer[];
+  total: number;
+  facets: OffersApiResponse['facets'];
+  isLoading: boolean;
+  error: string | null;
+  retry: () => void;
+}
+
+/**
+ * Fetches exactly one crawlable page (`/category/:slug/page/:n`) instead of appending.
+ * Uses the same query cache as the infinite-scroll hook, so the server-inlined bootstrap
+ * for the page is consumed without a network round trip.
+ */
+export function useOffersPageQuery(
+  filterQueryString: string,
+  page: number,
+  pageSize: number,
+  options?: { enabled?: boolean }
+): OffersPageState {
+  const enabled = options?.enabled ?? true;
+  const safePage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
+  const offset = (safePage - 1) * pageSize;
+  const pageKey = `${filterQueryString}${filterQueryString ? '&' : ''}limit=${pageSize}&offset=${offset}&facets=1`;
+  const initialCached = enabled
+    ? getCachedOffersQuery(pageKey) ?? takePendingOffersBootstrap(pageKey)
+    : undefined;
+
+  const [items, setItems] = useState<Offer[]>(() => initialCached?.items ?? []);
+  const [total, setTotal] = useState<number>(() => initialCached?.total ?? 0);
+  const [facets, setFacets] = useState<OffersApiResponse['facets']>(
+    () => initialCached?.facets
+  );
+  const [isLoading, setIsLoading] = useState<boolean>(() => enabled && !initialCached);
+  const [error, setError] = useState<string | null>(null);
+  const [retryCounter, setRetryCounter] = useState<number>(0);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const key = `${filterQueryString}${filterQueryString ? '&' : ''}limit=${pageSize}&offset=${offset}&facets=1`;
+    const cached = getCachedOffersQuery(key);
+    if (cached) {
+      startTransition(() => {
+        setItems(cached.items);
+        setTotal(cached.total);
+        if (cached.facets) setFacets(cached.facets);
+        setIsLoading(false);
+        setError(null);
+      });
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsLoading(true);
+    setError(null);
+
+    fetchOffersApi(key, controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        startTransition(() => {
+          setItems(res.items);
+          setTotal(res.total);
+          if (res.facets) setFacets(res.facets);
+          setIsLoading(false);
+          setError(null);
+        });
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+          return;
+        }
+        setIsLoading(false);
+        setError(err instanceof Error ? err.message : 'Unable to load resources');
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [filterQueryString, pageSize, offset, retryCounter, enabled]);
+
+  const retry = useCallback(() => {
+    setRetryCounter((c) => c + 1);
+  }, []);
+
+  return { items, total, facets, isLoading, error, retry };
 }
 
 export interface OfferDetailState {

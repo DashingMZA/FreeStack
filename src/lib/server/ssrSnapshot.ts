@@ -2,6 +2,12 @@ import type { Category, Offer } from '../../types/resource.ts';
 import { escapeHtmlAttr, escapeHtmlText } from './securityUtils.ts';
 import { isSafeExternalHttpsUrl } from './securityUtils.ts';
 import { EDITORIAL_POLICY } from '../verification/editorialPolicy.ts';
+import {
+  LIST_PAGE_SIZE,
+  categoryPageCount,
+  categoryPagePath,
+  parseCategoryPagePath,
+} from '../data/pagination.ts';
 
 export interface SsrSnapshotContext {
   pathname: string;
@@ -10,6 +16,11 @@ export interface SsrSnapshotContext {
   offerBySlug: Map<string, Offer>;
   categoryBySlug: Map<string, Category>;
   categoryCounts?: Record<string, number>;
+  /**
+   * The relevance-ordered offers for the current crawlable page window. Supplied by the
+   * server so the SSR links match exactly what the client renders for that page number.
+   */
+  pageOffers?: Offer[];
 }
 
 function renderNavLinks(categories: Category[]): string {
@@ -136,9 +147,51 @@ function renderHomeSnapshot(ctx: SsrSnapshotContext): string {
   ].join('');
 }
 
-function renderCategorySnapshot(cat: Category, ctx: SsrSnapshotContext): string {
+/**
+ * Crawlable pagination for category hubs. Every page URL is a real anchor so the
+ * whole category (up to thousands of offers) is reachable by following links.
+ */
+function renderCategoryPaginationNav(
+  cat: Category,
+  currentPage: number,
+  totalPages: number
+): string {
+  if (totalPages <= 1) return '';
+  const linkFor = (page: number, label: string, rel?: 'prev' | 'next') =>
+    `<a href="${escapeHtmlAttr(categoryPagePath(cat.slug, page))}"${
+      rel ? ` rel="${rel}"` : ''
+    }>${escapeHtmlText(label)}</a>`;
+
+  const pageLinks: string[] = [];
+  for (let page = 1; page <= totalPages; page += 1) {
+    pageLinks.push(
+      page === currentPage
+        ? `<span aria-current="page">${escapeHtmlText(`Page ${page}`)}</span>`
+        : linkFor(page, `Page ${page}`)
+    );
+  }
+
+  const prevNext: string[] = [];
+  if (currentPage > 1) {
+    prevNext.push(linkFor(currentPage - 1, 'Previous page', 'prev'));
+  }
+  if (currentPage < totalPages) {
+    prevNext.push(linkFor(currentPage + 1, 'Next page', 'next'));
+  }
+
+  return `<nav aria-label="${escapeHtmlAttr(
+    `${cat.name} pagination`
+  )}">${prevNext.join(' ')} ${pageLinks.join(' ')}</nav>`;
+}
+
+function renderCategorySnapshot(
+  cat: Category,
+  ctx: SsrSnapshotContext,
+  pageOffers: Offer[],
+  totalPages: number
+): string {
   const catOffers = ctx.offers.filter((o) => o.classification.category === cat.slug);
-  const topOffers = catOffers.slice(0, 24);
+  const topOffers = pageOffers.slice(0, LIST_PAGE_SIZE);
   const subcatList = cat.subcategories
     .slice(0, 12)
     .map((s) => escapeHtmlText(s.name))
@@ -153,8 +206,47 @@ function renderCategorySnapshot(cat: Category, ctx: SsrSnapshotContext): string 
     subcatList
       ? `<section><h2>Covered Subcategories</h2><p>Browse free offerings across ${subcatList}. Every listing documents real usage quotas, regional availability, and verification status directly from official provider documentation.</p></section>`
       : '',
-    `<section><h2>Top Verified ${escapeHtmlText(cat.name)} Offers</h2>${renderOfferSummaryList(topOffers)}</section>`,
+    `<section><h2>Top Verified ${escapeHtmlText(cat.name)} Offers</h2>${renderOfferSummaryList(topOffers)}${renderCategoryPaginationNav(cat, 1, totalPages)}</section>`,
     `<section><h2>Compare Limits Without Hidden Trials</h2><p>FreeStack distinguishes permanently free developer tiers and open-source tools from temporary trials and promotional credits. Use the filters on this page to narrow down no-card options, open-source alternatives, and student-eligible perks across the entire ${escapeHtmlText(cat.name)} catalog.</p></section>`,
+    `</main>`,
+  ].join('');
+}
+
+/**
+ * Deep catalog page (`/category/:slug/page/:n`). Lists that page's offers as plain
+ * anchors plus previous/next pagination, giving every offer a crawlable inlink.
+ */
+function renderCategoryPageSnapshot(
+  cat: Category,
+  page: number,
+  ctx: SsrSnapshotContext,
+  pageOffers: Offer[],
+  totalPages: number
+): string {
+  const catCount = ctx.offers.filter((o) => o.classification.category === cat.slug).length;
+  const start = (page - 1) * LIST_PAGE_SIZE;
+  const from = start + 1;
+  const to = start + pageOffers.length;
+
+  return [
+    `<main>`,
+    `<h1>${escapeHtmlText(cat.name)} — ${catCount.toLocaleString(
+      'en-US'
+    )} Free &amp; Verified Options (Page ${page})</h1>`,
+    `<p>Page ${page} of ${totalPages} listing offers ${from.toLocaleString(
+      'en-US'
+    )}–${to.toLocaleString(
+      'en-US'
+    )} of ${catCount.toLocaleString('en-US')} verified free ${escapeHtmlText(
+      cat.name.toLowerCase()
+    )} resources. Every listing documents its real free-tier quota, payment card rule, eligibility, and official HTTPS source. ${escapeHtmlText(
+      cat.description
+    )}</p>`,
+    `<section><h2>${escapeHtmlText(cat.name)} Offers on Page ${page}</h2>${renderOfferSummaryList(
+      pageOffers
+    )}</section>`,
+    renderCategoryPaginationNav(cat, page, totalPages),
+    `<section><h2>Compare Limits Without Hidden Trials</h2><p>FreeStack distinguishes permanently free developer tiers and open-source tools from temporary trials and promotional credits. Browse the numbered pages above to compare no-card options, open-source alternatives, and student-eligible perks across the entire ${escapeHtmlText(cat.name)} catalog.</p></section>`,
     `</main>`,
   ].join('');
 }
@@ -360,11 +452,27 @@ export function buildRouteSsrSnapshot(ctx: SsrSnapshotContext): string {
   if (normalizedPath === '/' || normalizedPath === '') {
     bodyHtml = renderHomeSnapshot(ctx);
   } else if (normalizedPath.startsWith('/category/')) {
-    const slug = normalizedPath.slice('/category/'.length);
-    const cat = ctx.categoryBySlug.get(slug);
-    bodyHtml = cat
-      ? renderCategorySnapshot(cat, ctx)
-      : renderStaticRouteSnapshot(normalizedPath, ctx);
+    const location = parseCategoryPagePath(normalizedPath);
+    const cat = location ? ctx.categoryBySlug.get(location.slug) : undefined;
+    if (cat && location) {
+      const catOfferCount = ctx.offers.filter(
+        (o) => o.classification.category === cat.slug
+      ).length;
+      const totalPages = categoryPageCount(catOfferCount);
+      const page = location.page >= 1 && location.page <= totalPages ? location.page : 1;
+      const pageOffers =
+        ctx.pageOffers && ctx.pageOffers.length > 0
+          ? ctx.pageOffers
+          : ctx.offers
+              .filter((o) => o.classification.category === cat.slug)
+              .slice((page - 1) * LIST_PAGE_SIZE, page * LIST_PAGE_SIZE);
+      bodyHtml =
+        page <= 1
+          ? renderCategorySnapshot(cat, ctx, pageOffers, totalPages)
+          : renderCategoryPageSnapshot(cat, page, ctx, pageOffers, totalPages);
+    } else {
+      bodyHtml = renderStaticRouteSnapshot(normalizedPath, ctx);
+    }
   } else if (normalizedPath.startsWith('/offer/')) {
     const slug = normalizedPath.slice('/offer/'.length);
     const offer = ctx.offerBySlug.get(slug);

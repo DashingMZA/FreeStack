@@ -2,6 +2,7 @@ import React, { Component, Suspense, lazy, useEffect, useState, type ReactNode }
 import { useRouter, type NavigateOptions } from './lib/router/useRouter';
 import { getBackNavigationMeta } from './lib/router/navigationHistory';
 import { getCategoryBySlug, getOfferBySlug } from './lib/data/resources';
+import { parseCategoryPagePath } from './lib/data/pagination';
 import { isLikelyNetworkOrLoadMessage } from './lib/errors/errorClassification';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { SiteFooter } from './components/layout/SiteFooter';
@@ -82,26 +83,28 @@ const LegalCenterPage = lazyWithRetry(() =>
   import('./pages/LegalCenterPage').then((m) => ({ default: m.LegalCenterPage }))
 );
 
-function DelayedRouteSkeleton() {
-  const [show, setShow] = useState(false);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setShow(true), 150);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  if (!show) {
-    return <div className="min-h-[60vh]" aria-busy="true" />;
-  }
-
+/**
+ * Geometry-stable route placeholder.
+ *
+ * A tall fixed-height shell keeps `main` (flex-1) taller than the viewport so the
+ * footer starts below the fold. Replacing this with the real route therefore moves
+ * no visible element, which is what keeps CLS at ~0: the previous behaviour rendered
+ * a 60vh spacer, then a tall card grid, then the page skeleton, so the footer and the
+ * content grid visibly jumped three times before the page settled.
+ *
+ * The spinner is absolutely-positioned inside the flex box, so it never affects layout.
+ */
+function RouteShell() {
   return (
-    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-12 flex flex-col gap-6" aria-busy="true">
-      <div className="h-32 sm:h-40 rounded-[24px] bg-daylight animate-pulse" />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {Array.from({ length: 6 }).map((_, idx) => (
-          <div key={idx} className="h-[280px] rounded-[24px] bg-daylight animate-pulse" />
-        ))}
-      </div>
+    <div
+      className="relative min-h-screen"
+      aria-busy="true"
+      aria-label="Loading page"
+    >
+      <span
+        aria-hidden="true"
+        className="absolute left-1/2 top-24 -ml-3 h-6 w-6 rounded-full border-2 border-midnight-mouth/15 border-t-midnight-mouth/60 animate-spin"
+      />
     </div>
   );
 }
@@ -209,9 +212,16 @@ export default function App() {
     else if (pathname === '/search') title = 'Search Free Developer Resources — FreeStack';
     else if (pathname === '/categories') title = 'All 11 Free Developer Tool Categories — FreeStack';
     else if (pathname.startsWith('/category/')) {
-      const slug = pathname.replace('/category/', '').replace(/\/$/, '');
-      const catName = getCategoryBySlug(slug)?.name;
-      title = catName ? `${catName} — Free Tools | FreeStack` : 'Category Resources — FreeStack';
+      const categoryLocation = parseCategoryPagePath(pathname);
+      const catName = categoryLocation ? getCategoryBySlug(categoryLocation.slug)?.name : undefined;
+      if (catName) {
+        title =
+          categoryLocation && categoryLocation.page > 1
+            ? `${catName} — Page ${categoryLocation.page} | FreeStack`
+            : `${catName} — Free Tools | FreeStack`;
+      } else {
+        title = 'Category Resources — FreeStack';
+      }
     } else if (pathname.startsWith('/offer/')) {
       const slug = pathname.replace('/offer/', '').replace(/\/$/, '');
       const offerName = getOfferBySlug(slug)?.identity.name;
@@ -282,15 +292,28 @@ export default function App() {
       return <CategoriesPage searchParams={params} onNavigate={handleNavigate} />;
     }
     if (pathname.startsWith('/category/')) {
-      const slug = pathname.replace('/category/', '').replace(/\/$/, '');
+      const categoryLocation = parseCategoryPagePath(pathname);
+      if (categoryLocation) {
+        return (
+          <CategoryDetailPage
+            key={`${categoryLocation.slug}-${categoryLocation.page}`}
+            slug={categoryLocation.slug}
+            page={categoryLocation.page}
+            searchParams={params}
+            onNavigate={handleNavigate}
+            onBack={handleBack}
+            previousPath={previousPath}
+          />
+        );
+      }
       return (
-        <CategoryDetailPage
-          key={slug}
-          slug={slug}
-          searchParams={params}
+        <ErrorFallbackPage
+          explicitVariant="not_found"
+          notFound
           onNavigate={handleNavigate}
-          onBack={handleBack}
-          previousPath={previousPath}
+          onBack={() => handleBack('/categories')}
+          backLabel="Back to categories"
+          backHref="/categories"
         />
       );
     }
@@ -365,7 +388,7 @@ export default function App() {
       <SiteHeader currentPath={pathname} onNavigate={handleNavigate} />
       <main className="flex-1 min-w-0">
         <RouteErrorBoundary routeKey={`${pathname}-${retrySeed}`} onNavigate={handleNavigate}>
-          <Suspense fallback={<DelayedRouteSkeleton />}>{renderPage()}</Suspense>
+          <Suspense fallback={<RouteShell />}>{renderPage()}</Suspense>
         </RouteErrorBoundary>
       </main>
       <SiteFooter onNavigate={handleNavigate} />

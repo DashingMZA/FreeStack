@@ -3,6 +3,7 @@ import {
   prefetchOfferDetail,
   prefetchOffersQuery,
 } from '../data/resources';
+import { LIST_PAGE_SIZE, parseCategoryPagePath } from '../data/pagination';
 
 export interface PrefetchPlan {
   routeKey:
@@ -40,11 +41,18 @@ export function resolvePrefetchPlan(rawPath: string): PrefetchPlan {
   }
 
   if (pathname.startsWith('/category/')) {
-    const slug = pathname.slice('/category/'.length);
-    if (slug && !slug.includes('/')) {
+    const location = parseCategoryPagePath(pathname);
+    if (location) {
+      if (location.page <= 1) {
+        return {
+          routeKey: 'category',
+          offersQuery: `category=${encodeURIComponent(location.slug)}&sort=relevance&limit=${DEFAULT_PAGE_SIZE}&offset=0&facets=1`,
+        };
+      }
+      const offset = (location.page - 1) * LIST_PAGE_SIZE;
       return {
         routeKey: 'category',
-        offersQuery: `category=${encodeURIComponent(slug)}&sort=relevance&limit=${DEFAULT_PAGE_SIZE}&offset=0&facets=1`,
+        offersQuery: `category=${encodeURIComponent(location.slug)}&sort=relevance&limit=${LIST_PAGE_SIZE}&offset=${offset}&facets=1`,
       };
     }
     return { routeKey: 'category' };

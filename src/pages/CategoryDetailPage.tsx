@@ -14,8 +14,10 @@ import {
 } from '../lib/data/resources';
 import {
   useDebouncedValue,
+  useOffersPageQuery,
   usePaginatedOffersQuery,
 } from '../lib/data/useOffersApi';
+import { LIST_PAGE_SIZE, categoryPageCount, categoryPagePath } from '../lib/data/pagination';
 import type { CategoryFacetSummary } from '../lib/server/offerCatalogIndex';
 import { getBackNavigationMeta } from '../lib/router/navigationHistory';
 import {
@@ -50,6 +52,8 @@ import { FilterScrollArea } from '../components/ui/FilterScrollArea';
 
 interface CategoryDetailPageProps {
   slug: string;
+  /** 1-based crawlable page from `/category/:slug/page/:n`. Undefined on the hub URL. */
+  page?: number;
   searchParams?: URLSearchParams;
   onNavigate: (path: string, options?: NavigateOptions) => void;
   onBack?: (fallbackPath?: string) => void;
@@ -58,12 +62,16 @@ interface CategoryDetailPageProps {
 
 export function CategoryDetailPage({
   slug,
+  page,
   searchParams,
   onNavigate,
   onBack,
   previousPath = null,
 }: CategoryDetailPageProps) {
   const category = getCategoryBySlug(slug);
+  // A paged route renders one catalog page (crawlable pagination); the hub URL keeps
+  // the existing infinite-scroll + filters experience.
+  const isPaged = typeof page === 'number' && page > 1;
   const isMcpCategory = slug === 'mcp';
   const isAiCategory = slug === 'ai-ml';
   const isStudentCategory = slug === 'student-benefits';
@@ -161,17 +169,35 @@ export function CategoryDetailPage({
   ]);
 
   const {
-    items: displayedOffers,
-    total: totalFilteredCount,
-    hasMore,
-    facets,
-    isInitialLoading,
+    items: infiniteItems,
+    total: infiniteTotal,
+    hasMore: infiniteHasMore,
+    facets: infiniteFacets,
+    isInitialLoading: infiniteInitialLoading,
     isFetchingMore,
-    isTransitioning,
-    error,
+    isTransitioning: infiniteTransitioning,
+    error: infiniteError,
     loadMore,
-    retry,
-  } = usePaginatedOffersQuery(apiFilterQuery, 24);
+    retry: infiniteRetry,
+  } = usePaginatedOffersQuery(apiFilterQuery, 24, { enabled: !isPaged });
+
+  const {
+    items: pagedItems,
+    total: pagedTotal,
+    facets: pagedFacets,
+    isLoading: pagedLoading,
+    error: pagedError,
+    retry: pagedRetry,
+  } = useOffersPageQuery(apiFilterQuery, page ?? 1, LIST_PAGE_SIZE, { enabled: isPaged });
+
+  const displayedOffers = isPaged ? pagedItems : infiniteItems;
+  const totalFilteredCount = isPaged ? pagedTotal : infiniteTotal;
+  const hasMore = isPaged ? false : infiniteHasMore;
+  const facets = isPaged ? pagedFacets : infiniteFacets;
+  const isInitialLoading = isPaged ? pagedLoading : infiniteInitialLoading;
+  const isTransitioning = isPaged ? false : infiniteTransitioning;
+  const error = isPaged ? pagedError : infiniteError;
+  const retry = isPaged ? pagedRetry : infiniteRetry;
 
   const [cachedSummaryBySlug, setCachedSummaryBySlug] = useState<
     Record<string, CategoryFacetSummary>
@@ -803,6 +829,7 @@ export function CategoryDetailPage({
               <span className="sr-only">
                 {' — '}
                 {totalInCategoryCount.toLocaleString('en-US')} free &amp; verified options
+                {isPaged ? ` (page ${page})` : ''}
               </span>
             </h1>
             <p className="font-[var(--font-inter)] text-[12px] sm:text-[14px] leading-[1.35] sm:leading-[1.4] text-ink/85 line-clamp-2 sm:truncate">
@@ -961,12 +988,119 @@ export function CategoryDetailPage({
                   />
                 ))}
               </div>
-              <InfiniteLoadMore
-                hasMore={hasMore}
-                isFetchingMore={isFetchingMore}
-                remainingCount={Math.max(0, totalFilteredCount - displayedOffers.length)}
-                onLoadMore={loadMore}
-              />
+              {isPaged ? (
+                (() => {
+                  const currentPage = page ?? 1;
+                  const totalPages = categoryPageCount(totalFilteredCount, LIST_PAGE_SIZE);
+                  const go = (target: number) => (event: React.MouseEvent<HTMLAnchorElement>) => {
+                    event.preventDefault();
+                    onNavigate(categoryPagePath(category.slug, target), { scrollTop: true });
+                  };
+                  const windowStart = Math.max(1, Math.min(currentPage - 2, totalPages - 4));
+                  const windowEnd = Math.min(totalPages, windowStart + 4);
+                  const pageNumbers: number[] = [];
+                  for (let p = windowStart; p <= windowEnd; p += 1) pageNumbers.push(p);
+                  const linkClass =
+                    'bg-daylight text-midnight-mouth font-[var(--font-wallop)] font-semibold text-[13px] rounded-full px-3.5 py-2 min-h-[38px] inline-flex items-center justify-center border border-midnight-mouth/12';
+                  return (
+                    <nav
+                      aria-label={`${category.name} pagination`}
+                      data-testid="category-pagination"
+                      className="flex flex-wrap items-center justify-center gap-2 pt-3"
+                    >
+                      {currentPage > 1 ? (
+                        <a
+                          href={categoryPagePath(category.slug, currentPage - 1)}
+                          rel="prev"
+                          onClick={go(currentPage - 1)}
+                          className={linkClass}
+                        >
+                          Previous
+                        </a>
+                      ) : (
+                        <span
+                          aria-disabled="true"
+                          className={`${linkClass} opacity-40 pointer-events-none`}
+                        >
+                          Previous
+                        </span>
+                      )}
+                      {windowStart > 1 && (
+                        <>
+                          <a href={categoryPagePath(category.slug, 1)} onClick={go(1)} className={linkClass}>
+                            1
+                          </a>
+                          {windowStart > 2 && (
+                            <span aria-hidden="true" className="text-ink/50 px-1">
+                              …
+                            </span>
+                          )}
+                        </>
+                      )}
+                      {pageNumbers.map((p) =>
+                        p === currentPage ? (
+                          <span
+                            key={p}
+                            aria-current="page"
+                            className="bg-midnight-mouth text-daylight font-[var(--font-wallop)] font-semibold text-[13px] rounded-full px-3.5 py-2 min-h-[38px] inline-flex items-center justify-center"
+                          >
+                            {p}
+                          </span>
+                        ) : (
+                          <a
+                            key={p}
+                            href={categoryPagePath(category.slug, p)}
+                            onClick={go(p)}
+                            className={linkClass}
+                          >
+                            {p}
+                          </a>
+                        )
+                      )}
+                      {windowEnd < totalPages && (
+                        <>
+                          {windowEnd < totalPages - 1 && (
+                            <span aria-hidden="true" className="text-ink/50 px-1">
+                              …
+                            </span>
+                          )}
+                          <a
+                            href={categoryPagePath(category.slug, totalPages)}
+                            onClick={go(totalPages)}
+                            className={linkClass}
+                          >
+                            {totalPages}
+                          </a>
+                        </>
+                      )}
+                      {currentPage < totalPages ? (
+                        <a
+                          href={categoryPagePath(category.slug, currentPage + 1)}
+                          rel="next"
+                          onClick={go(currentPage + 1)}
+                          className={linkClass}
+                        >
+                          Next
+                        </a>
+                      ) : (
+                        <span
+                          aria-disabled="true"
+                          className={`${linkClass} opacity-40 pointer-events-none`}
+                        >
+                          Next
+                        </span>
+                      )}
+                    </nav>
+                  );
+                })()
+              ) : (
+                <InfiniteLoadMore
+                  hasMore={hasMore}
+                  isFetchingMore={isFetchingMore}
+                  remainingCount={Math.max(0, totalFilteredCount - displayedOffers.length)}
+                  onLoadMore={loadMore}
+                />
+              )}
             </>
           )}
         </div>

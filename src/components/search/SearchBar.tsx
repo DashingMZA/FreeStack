@@ -78,7 +78,7 @@ export function SearchBar({
           value={value}
           onChange={(e) => handleChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full min-w-0 bg-transparent text-midnight-mouth placeholder:text-ink/55 font-[var(--font-inter)] text-[13px] sm:text-[14.5px] leading-[1.2] py-1 sm:py-2 focus:outline-none"
+          className="w-full min-w-0 bg-transparent text-midnight-mouth placeholder:text-ink/55 font-[var(--font-inter)] text-[16px] sm:text-[14.5px] leading-[1.2] py-1 sm:py-2 focus:outline-none"
         />
         {value.length > 0 && (
           <button
