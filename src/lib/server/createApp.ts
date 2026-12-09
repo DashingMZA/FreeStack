@@ -174,6 +174,7 @@ export function createCookieGuardrailMiddleware(options: {
   };
 }
 
+const reportBodySchema = z
   .object({
     offerSlug: z
       .string()
